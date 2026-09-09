@@ -8,10 +8,10 @@ $cards = VCardPro_get_cards();
 ?>
 <div class="vcp-admin">
 
-<h3><?php i18n('VCardPro/lang_Overview_Title'); ?></h3>
-
+<h3><?php i18n('VCardPro/lang_Overview_Title'); ?> <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="28" height="28" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M20 4H4c-1.103 0-2 .897-2 2v12c0 1.103.897 2 2 2h16c1.103 0 2-.897 2-2V6c0-1.103-.897-2-2-2M8.715 8c1.151 0 2 .849 2 2s-.849 2-2 2s-2-.849-2-2s.848-2 2-2m3.715 8H5v-.465c0-1.373 1.676-2.785 3.715-2.785s3.715 1.412 3.715 2.785zM19 15h-4v-2h4zm0-4h-5V9h5z"/></svg></h3>
+<hr>
 <div class="vcp-toolbar">
-	<a class="vcp-btn vcp-btn-primary" href="?id=<?= VCardPro_SLUG ?>&amp;vc_view=edit"><?php i18n('VCardPro/lang_AddCard'); ?></a>
+	<a class="vcp-btn vcp-btn-primary" href="?id=<?= VCardPro_SLUG ?>&amp;vc_view=edit">+ <?php i18n('VCardPro/lang_AddCard'); ?></a>
 </div>
 
 <?php if (!$cards): ?>
@@ -48,16 +48,17 @@ $cards = VCardPro_get_cards();
 <?php endif ?>
 
 <details class="vcp-accordion">
-	<summary><?php i18n('VCardPro/lang_HelpTitle'); ?></summary>
+	<summary><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.2em" height="1.2em" viewBox="0 0 16 16"><path d="M0 0h16v16H0z" fill="none"/><path fill="currentColor" d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1m0 10a1 1 0 1 0 0 2a1 1 0 0 0 0-2m.585-7.942a3 3 0 0 0-3.08 1.275a1 1 0 0 0 1.663 1.111a1.001 1.001 0 0 1 1.756.939a1 1 0 0 1-.445.495c-.31.17-.66.412-.94.741C7.251 7.953 7 8.42 7 9l.005.103a1 1 0 0 0 1.99 0L9 9.01c-.001.004 0-.025.058-.091a1.4 1.4 0 0 1 .381-.287a3 3 0 0 0 1.333-1.485a3 3 0 0 0-2.186-4.09"/></svg> <?php i18n('VCardPro/lang_HelpTitle'); ?></summary>
 	<div class="vcp-accordion-body">
 		<p><?php i18n('VCardPro/lang_HelpIntro'); ?></p>
 		<pre class="vcp-code"><code>&lt;!DOCTYPE html>
 &lt;html>
 &lt;head>
-    &lt;meta name="viewport" content="width=device-width, initial-scale=1">
-    &lt;title>&lt;?php get_page_clean_title(); ?> | &lt;?php get_site_name(); ?>&lt;/title>
+	&lt;meta name="viewport" content="width=device-width, initial-scale=1">
+	&lt;link rel="icon" type="image/png" sizes="96x96" href="&lt;?php get_site_url(); ?>plugins/VCardPro/assets/favicon.png">
+	&lt;title>&lt;?php get_page_clean_title(); ?> | &lt;?php get_site_name(); ?>&lt;/title>
 <span style="color:#FF66B3">
-    &lt;?php
+	&lt;?php
 		$vcard_map = [<span style="color:#62F572">
 			// array: page_slug => vcard_slug
 			'tom'   => 'tom',
@@ -67,14 +68,14 @@ $cards = VCardPro_get_cards();
 		$vcard_slug = $vcard_map[$id] ?? null;
 
 		if ($vcard_slug) {get_vcard_head($vcard_slug);}
-    ?></span>
+	?></span>
 &lt;/head>
 
 &lt;body>
 
-    <span style="color:#FF66B3">&lt;?php if ($vcard_slug) {get_vcard($vcard_slug);}?></span>
+	<span style="color:#FF66B3">&lt;?php if ($vcard_slug) {get_vcard($vcard_slug);}?></span>
 
-    &lt;?php get_footer(); ?>
+	&lt;?php get_footer(); ?>
 
 &lt;/body>
 &lt;/html></code></pre>
@@ -92,7 +93,7 @@ $cards = VCardPro_get_cards();
 .vcp-admin{font-family:inherit}
 .vcp-admin h3{margin:0 0 .5rem}
 .vcp-admin .vcp-toolbar{margin:.75rem 0 1rem}
-
+.vcp-admin hr{margin:0 0 30px;border: 0;height: 1px; background-image: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0));}
 /* Self-contained button styles - do not rely on GS admin's own CSS classes,
    since ".button"/".widefat" turned out not to be reliably styled by GS-CE core. */
 .vcp-admin .vcp-btn{display:inline-flex;align-items:center;gap:.4rem;background:#f4f6f9;color:#1a1a2e;border:1px solid #d0d5dd;text-decoration:none;padding:.55rem 1.1rem;border-radius:6px;font-size:.9rem;font-weight:600;cursor:pointer;line-height:1.2}
@@ -116,8 +117,8 @@ $cards = VCardPro_get_cards();
 .vcp-admin .vcp-accordion{margin-top:1.5rem;border:1px solid #e5e7eb;border-radius:8px;background:#fff}
 .vcp-admin .vcp-accordion summary{cursor:pointer;padding:.85rem 1.1rem;font-weight:700;color:#1a1a2e;list-style:none}
 .vcp-admin .vcp-accordion summary::-webkit-details-marker{display:none}
-.vcp-admin .vcp-accordion summary::before{content:'▸ ';color:#2764e7}
-.vcp-admin .vcp-accordion[open] summary::before{content:'▾ '}
+.vcp-admin .vcp-accordion summary::after{content:'▸ ';color:#2764e7}
+.vcp-admin .vcp-accordion[open] summary::after{content:'▾ '}
 .vcp-admin .vcp-accordion-body{padding:0 1.1rem 1.1rem;font-size:.875rem;color:#4b5563}
 .vcp-admin .vcp-code{background:#1a1a2e;color:#e5e7eb;padding:1rem;border-radius:6px;overflow-x:auto;font-size:.8125rem;line-height:1.5;margin-bottom:10px}
 .vcp-admin .vcp-help-list{margin:.75rem 0 0;padding-left:1.25rem}

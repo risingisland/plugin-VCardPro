@@ -10,9 +10,6 @@ $card_id = $card['id'] ?? 0;
 $slug    = $card['slug'] ?? '';
 $enabled = $card ? (bool)$card['enabled'] : true;
 
-// Backward compatibility: cards saved before the name-split only have 'name'.
-// Best-effort prefill so the edit form isn't blank - the next save will store
-// proper first_name/last_name going forward.
 $first_name = $s['first_name'];
 $last_name  = $s['last_name'];
 if ($first_name === '' && $last_name === '' && $s['name'] !== '') {
@@ -28,12 +25,17 @@ function vcp_thumb_url($filename) {
 ?>
 <div class="vcp-admin">
 
-<div class="vcp-topbar">
-	<h3><?= $card_id ? strip_tags(i18n_r('VCardPro/lang_EditCard')) : strip_tags(i18n_r('VCardPro/lang_AddCard')) ?> <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="m13 18.9l6.1-6.1l2.1 2.1l-6.1 6.1H13zm8.4-7.6l1.3 1.3c.2.2.2.5 0 .7l-1 1l-2.1-2l1-1c.1-.1.2-.2.4-.2s.3.1.4.2M11 18H4v-6h13.1L22 7.1V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7zM4 6h16v2H4z"/></svg></h3>
-	<a class="vcp-btn" href="?id=<?= VCardPro_SLUG ?>">&larr; <?php i18n('VCardPro/lang_BackToList'); ?></a>
-</div>
-
 <form id="vcp-form" class="vcp-form">
+
+	<div class="vcp-topbar">
+		<h3><?= $card_id ? strip_tags(i18n_r('VCardPro/lang_EditCard')) : strip_tags(i18n_r('VCardPro/lang_AddCard')) ?> <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="m13 18.9l6.1-6.1l2.1 2.1l-6.1 6.1H13zm8.4-7.6l1.3 1.3c.2.2.2.5 0 .7l-1 1l-2.1-2l1-1c.1-.1.2-.2.4-.2s.3.1.4.2M11 18H4v-6h13.1L22 7.1V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7zM4 6h16v2H4z"/></svg></h3>
+
+		<div class="vcp-actions">
+			<button type="submit" class="vcp-btn vcp-btn-primary"><?php i18n('VCardPro/lang_Save'); ?></button>
+			<a class="vcp-btn" href="?id=<?= VCardPro_SLUG ?>"><?php i18n('VCardPro/lang_BackToList'); ?></a>
+		</div>
+	</div>
+
 	<input type="hidden" name="id" value="<?= (int)$card_id ?>">
 
 	<fieldset>
@@ -94,8 +96,8 @@ function vcp_thumb_url($filename) {
 						<button type="button" class="vcp-btn vcp-choose-btn"><?php i18n('VCardPro/lang_ChooseLogo'); ?></button>
 						<button type="button" class="vcp-btn vcp-btn-sm vcp-remove-picker" style="<?= $s['logo'] ? '' : 'display:none;' ?>"><?php i18n('VCardPro/lang_Remove'); ?></button>
 					</div>
-					<small><?php i18n('VCardPro/lang_Logo_Help'); ?></small>
 				</div>
+				<small><?php i18n('VCardPro/lang_Logo_Help'); ?></small>
 			</label>
 			<label class="vcp-field">
 				<div class="vcp-picker" data-target="photo">
@@ -267,11 +269,6 @@ function vcp_thumb_url($filename) {
 			<?php endforeach ?>
 		</table>
 	</fieldset>
-
-	<div class="vcp-actions">
-		<button type="submit" class="vcp-btn vcp-btn-primary"><?php i18n('VCardPro/lang_Save'); ?></button>
-		<a class="vcp-btn" href="?id=<?= VCardPro_SLUG ?>"><?php i18n('VCardPro/lang_BackToList'); ?></a>
-	</div>
 </form>
 
 </div><!-- .vcp-admin -->
@@ -302,9 +299,7 @@ function vcp_thumb_url($filename) {
 </div>
 
 <style>
-/* Scope everything under .vcp-admin to raise specificity against whatever
-   GS admin's own global CSS defines, since some elements (buttons, textareas)
-   were being visibly overridden by page defaults. */
+/* Scope everything under .vcp-admin  */
 .vcp-admin{font-family:inherit}
 .vcp-admin .vcp-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem;position:sticky;top:0;background:#fff;padding:.5rem 0;z-index:10}
 .vcp-admin .vcp-topbar h3{margin:0}
@@ -312,8 +307,8 @@ function vcp_thumb_url($filename) {
 
 .vcp-admin .vcp-btn{display:inline-flex;align-items:center;gap:.4rem;background:#f4f6f9;color:#1a1a2e;border:1px solid #d0d5dd;text-decoration:none !important;padding:.55rem 1.1rem;border-radius:6px;font-size:.9rem;font-weight:600;cursor:pointer;line-height:1.2}
 .vcp-admin .vcp-btn:hover{background:#e9edf3}
-.vcp-admin .vcp-btn-primary{background:#2dd55b;border-color:#23AD48;color:#fff}
-.vcp-admin .vcp-btn-primary:hover{background:#23AD48}
+.vcp-admin .vcp-btn-primary{background:#23AD48;border-color:#23AD48;color:#fff}
+.vcp-admin .vcp-btn-primary:hover{background:#2dd55b}
 
 .vcp-admin .vcp-form fieldset{border:1px solid #e5e7eb;border-radius:8px;margin-bottom:1rem;padding:1rem 1.25rem;background:#fff}
 .vcp-admin .vcp-form legend{font-weight:700;padding:0 .4rem;color:#2764e7;font-size:.85rem}
@@ -324,7 +319,7 @@ function vcp_thumb_url($filename) {
 .vcp-admin .vcp-field select{width:100%;max-width:420px;box-sizing:border-box;padding:.5rem .65rem;border:1px solid #d0d5dd;border-radius:5px;font-family:inherit;font-size:.9rem;background:#fff;color:#1a1a2e}
 .vcp-admin .vcp-field textarea{resize:vertical}
 .vcp-admin .vcp-textarea-tall{height:120px}
-.vcp-admin .vcp-field small{display:block;color:#6b7280;margin-top:.25rem;font-size:.78rem;font-weight:normal}
+.vcp-admin .vcp-field small,.vcp-admin small {display:block;color:#6b7280;margin:.7rem 0 ;font-size:.74rem;font-weight:normal;max-width:420px}
 .vcp-admin .vcp-field-row{display:flex;gap:1rem;flex-wrap:wrap}
 .vcp-admin .vcp-field-row .vcp-field{flex:1;min-width:180px}
 .vcp-admin .vcp-inline{display:flex;align-items:center;gap:.4rem;font-weight:600}
@@ -332,7 +327,7 @@ function vcp_thumb_url($filename) {
 .vcp-admin .vcp-color-row input[type=color]{width:44px;height:36px;padding:2px;border:1px solid #d0d5dd;border-radius:5px;cursor:pointer;background:#fff}
 .vcp-admin .vcp-color-value{font-size:.875rem;color:#4b5563;font-family:monospace}
 .vcp-admin .vcp-carousel-toggle{margin:.85rem 0 1.5rem}
-.vcp-admin .vcp-note{color:#6b7280;font-size:.8125rem;margin:.5rem 0 0}
+.vcp-admin .vcp-note{color:#6b7280;font-size:.8125rem;margin:.75rem 0}
 .vcp-admin .vcp-picker{display:flex;align-items:center;gap:.85rem;margin-bottom:1rem}
 .vcp-admin .vcp-picker-actions{display:flex;flex-direction:column;gap:.4rem}
 .vcp-admin .vcp-preview{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;background:#f4f6f9}
@@ -341,7 +336,7 @@ function vcp_thumb_url($filename) {
 
 .vcp-toast{position:fixed;bottom:1.5rem;right:1.5rem;min-width:220px;max-width:360px;padding:.85rem 1.1rem;border-radius:8px;font-size:.9rem;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:99999;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
 .vcp-toast.vcp-toast-show{opacity:1;transform:translateY(0)}
-.vcp-toast.vcp-toast-ok{background:#166534;color:#fff}
+.vcp-toast.vcp-toast-ok{background:#23AD48;color:#fff}
 .vcp-toast.vcp-toast-err{background:#b91c1c;color:#fff}
 
 .vcp-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:99998}

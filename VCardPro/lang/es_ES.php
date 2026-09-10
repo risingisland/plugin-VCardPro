@@ -153,7 +153,7 @@ $i18n = [
 	"lang_Err_SlugTaken"		=> "Ese slug ya está en uso por otra tarjeta.",
 
 	"lang_HelpTitle"			=> "Ayuda: usar tarjetas en tu tema",
-	"lang_HelpIntro"			=> "Añade ambas etiquetas de plantilla a tu archivo de tema, usando el mismo slug en cada una. La etiqueta de cabecera habilita Instalar como App; es opcional si no la necesitas.",
+	"lang_HelpIntro"			=> "Se necesitan tanto el slug de la página como el slug de la tarjeta: añade el slug de la página y su correspondiente slug de tarjeta al array <code class=\"cke\">\$vcard_map</code> y asegúrate de que la página de la tarjeta esté configurada para utilizar esta plantilla.",
 	"lang_HelpTag1"				=> "get_vcard_head('slug') va dentro de &lt;head&gt;&lt;/head&gt; - habilita el manifest, el icono y el botón Instalar como App.",
 	"lang_HelpTag2"				=> "get_vcard('slug') va en el cuerpo de la página - renderiza la tarjeta en sí.",
 	"lang_HelpTag3"				=> "Llama a get_footer() cerca del final del body, como de costumbre - se necesita para la galería y el service worker.",

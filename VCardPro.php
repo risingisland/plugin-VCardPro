@@ -2,8 +2,8 @@
 
 /*
 Plugin Name: VCard Pro
-Description: Digital business cards - each card gets its own template tag. (SQLite3 required)
-Version: 0.1 (Phase 1)
+Description: Digital business cards - Add to contacts via VCF, install as Chrome app.
+Version: 1.0
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ register_plugin(
 	'1.0',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
-	'Digital business cards - each card gets its own template tag. (SQLite3 required)',
+	'Digital business cards - Add to contacts via VCF, install as Chrome app.',
 	'theme',
 	'VCardPro_admin_page'
 );
@@ -1097,10 +1097,10 @@ function VCardPro_print_gallery_css() {
 	if ($printed) return;
 	$printed = true;
 	echo '<style>
-.vc-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+.vc-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .vc-gallery-item{display:block;border-radius:6px;overflow:hidden;border:var(--vc-accent-tint-border) solid 1px}
 .vc-gallery-item img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
-.vc-carousel .vc-gallery-item img{aspect-ratio:4/3}
+.vc-carousel .vc-gallery-item img{aspect-ratio:1/1}
 </style>';
 }
 
@@ -1281,7 +1281,8 @@ function VCardPro_print_frontend_css() {
 	$printed = true;
 	?>
 	<style>
-	.vc-card{font-family:system-ui,sans-serif;max-width:620px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08);border:1px solid #eef0f3}
+	body {background-image: url("<?php echo VCardPro_PLUGIN_URL ?>assets/bg.jpg");}
+	.vc-card{font-family:system-ui,sans-serif;max-width:500px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08);border:1px solid var(--vc-accent-tint-border)}
 	.vc-header{width:100%;height:140px;background:#e9edf3;background-size:cover;background-position:center}
 	.vc-header-video{height:auto;aspect-ratio:16/9}
 	.vc-header-video iframe{width:100%;height:100%;aspect-ratio:16/9;display:block;border:0}
@@ -1318,7 +1319,7 @@ function VCardPro_print_frontend_css() {
 	.vc-card-item-img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#f4f6f9}
 	.vc-card-item-body{padding:.6rem .7rem}
 	.vc-card-item-title{margin:0 0 .25rem;font-size:.875rem;font-weight:700;color:#1a1a2e}
-	.vc-card-item-desc{margin:0;font-size:.8rem;color:#6b7280;line-height:1.4}
+	.vc-card-item-desc{margin:0;font-size:.8rem;color:#6b7280;line-height:1.4;text-align: justify;}
 	.vc-carousel{margin:0 -4px 25px}
 	.vc-carousel .splide__slide{padding:0 4px;box-sizing:border-box}
 	.vc-carousel .vc-card-item{height:100%;box-sizing:border-box}
@@ -1335,7 +1336,7 @@ function VCardPro_print_frontend_css() {
 	.vc-hours-table td:first-child{font-weight:600;color:#1a1a2e;width:40%}
 	.vc-hours-table tr.vc-today td{color:var(--vc-accent);font-weight:700}
 	.vc-slogan{margin:.3rem 0 0;font-size:.85rem;font-style:italic;color:var(--vc-accent)}
-	.vc-about-text{margin:0;font-size:.9rem;color:#4b5563;line-height:1.55;white-space:normal;text-align: justify;text-align-last: center}
+	.vc-about-text{margin:0;font-size:.9rem;color:#4b5563;line-height:1.55;white-space:normal;text-align: justify;}
 	
 	.vc-location-card{background:var(--vc-accent-tint-light);border:var(--vc-accent-tint-border) solid 1px;border-radius:12px;overflow:hidden;padding:0}
 	.vc-location-address{display:flex;align-items:flex-start;gap:.75rem;padding:1rem 1.25rem;font-size:.875rem;font-weight:600;color:#000;line-height:1.5}

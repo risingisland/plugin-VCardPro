@@ -153,7 +153,7 @@ $i18n = [
 	"lang_Err_SlugTaken"		=> "That slug is already in use by another card.",
 
 	"lang_HelpTitle"			=> "Help: using cards in your theme",
-	"lang_HelpIntro"			=> "Add both template tags to your theme file, using the same slug for each. The head tag enables Install as App; it's optional if you don't need that.",
+	"lang_HelpIntro"			=> "Both the page slug and card slug are required: add the page slug and its corresponding card slug to the <code class=\"cke\">\$vcard_map</code> array, and make sure the card page is configured to use this template.",
 	"lang_HelpTag1"				=> "get_vcard_head('slug') goes inside &lt;head&gt;&lt;/head&gt; - enables the manifest, icon, and Install as App button.",
 	"lang_HelpTag2"				=> "get_vcard('slug') goes in the page body - renders the card itself.",
 	"lang_HelpTag3"				=> "Call get_footer() somewhere near the end of the body, as usual - it's needed for the gallery lightbox and service worker.",

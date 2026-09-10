@@ -2,7 +2,7 @@
 
 /*
 Plugin Name: VCard Pro
-Description: Digital business cards - Add to contacts via VCF, install as Chrome app.
+Description: Digital business cards -  Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
 Version: 1.0
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
@@ -26,7 +26,7 @@ register_plugin(
 	'1.0',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
-	'Digital business cards - Add to contacts via VCF, install as Chrome app.',
+	'Digital business cards -  Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
 	'theme',
 	'VCardPro_admin_page'
 );

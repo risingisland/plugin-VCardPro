@@ -2,8 +2,8 @@
 
 /*
 Plugin Name: VCard Pro
-Description: Digital business cards -  Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
-Version: 1.0
+Description: Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
+Version: 1.1
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -23,10 +23,10 @@ define('VCardPro_UPLOAD_URL', $SITEURL . 'data/uploads/');
 register_plugin(
 	VCardPro_SLUG,
 	'VCard Pro',
-	'1.0',
+	'1.1',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
-	'Digital business cards -  Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
+	'Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
 	'theme',
 	'VCardPro_admin_page'
 );
@@ -174,7 +174,7 @@ function VCardPro_sanitize_repeat_items($json) {
 	$out = [];
 	foreach (array_slice($items, 0, 24) as $item) {
 		if (!is_array($item)) continue;
-		$image = basename((string)($item['image'] ?? ''));
+		$image = trim(str_replace(['..', "\0"], '', (string)($item['image'] ?? '')));
 		$title = trim(strip_tags((string)($item['title'] ?? '')));
 		$desc  = trim(strip_tags((string)($item['description'] ?? '')));
 		if ($image === '' && $title === '' && $desc === '') continue; // skip fully empty rows
@@ -191,7 +191,7 @@ function VCardPro_sanitize_gallery_items($json) {
 	$out = [];
 	foreach (array_slice($items, 0, 40) as $item) {
 		if (!is_array($item)) continue;
-		$image = basename((string)($item['image'] ?? ''));
+		$image = trim(str_replace(['..', "\0"], '', (string)($item['image'] ?? '')));
 		if ($image === '') continue;
 		$caption = trim(strip_tags((string)($item['caption'] ?? '')));
 		$out[] = ['image' => $image, 'caption' => $caption];
@@ -210,7 +210,7 @@ function VCardPro_sanitize_custom_links($json) {
 		$url = trim((string)($item['url'] ?? ''));
 		if ($url === '') continue;
 		$label = trim(strip_tags((string)($item['label'] ?? '')));
-		$icon  = basename((string)($item['icon'] ?? ''));
+		$icon  = trim(str_replace(['..', "\0"], '', (string)($item['icon'] ?? '')));
 		$out[] = ['label' => $label, 'url' => $url, 'icon' => $icon];
 	}
 	return $out;
@@ -372,7 +372,7 @@ function VCardPro_process_vcf_download() {
 
 	$slug = preg_replace('/[^a-z0-9-]/', '', strtolower($_GET['vc_vcf']));
 	$card = $slug ? VCardPro_get_card_by_slug($slug) : null;
-	if (!$card || !$card['enabled']) return; // let the page render normally (falls through to a 404 or the page itself)
+	if (!$card || !$card['enabled']) return;
 
 	$s        = array_merge(VCardPro_default_settings(), json_decode($card['settings'], true) ?: []);
 	$page_url = VCardPro_same_origin_url($_GET['vc_page'] ?? '') ?? '';
@@ -381,7 +381,7 @@ function VCardPro_process_vcf_download() {
 	$filename = preg_replace('/[^A-Za-z0-9_-]/', '_', $s['name'] ?: $slug);
 	$filename = trim($filename, '_') ?: $slug;
 
-	while (ob_get_level() > 0) ob_get_clean(); // drain any buffered output before sending the file
+	while (ob_get_level() > 0) ob_get_clean();
 	header('Content-Type: text/vcard; charset=utf-8');
 	header('Content-Disposition: attachment; filename="' . $filename . '.vcf"');
 	header('Content-Length: ' . strlen($vcf));
@@ -415,7 +415,6 @@ function VCardPro_process_manifest() {
 	global $SITEURL;
 	$scope = parse_url($SITEURL, PHP_URL_PATH) ?: '/';
 
-	// start_url is passed in from get_vcard_head() 
 	$start_url = VCardPro_same_origin_url($_GET['vc_start'] ?? '') ?? VCardPro_current_page_url();
 
 	$manifest = [
@@ -441,7 +440,7 @@ function VCardPro_process_manifest() {
 
 function VCardPro_process_icon() {
 	if (empty($_GET['vc_icon'])) return;
-	if (!function_exists('imagecreatetruecolor')) return; // GD not available - skip rather than error
+	if (!function_exists('imagecreatetruecolor')) return;
 
 	$slug = preg_replace('/[^a-z0-9-]/', '', strtolower($_GET['vc_icon']));
 	$card = $slug ? VCardPro_get_card_by_slug($slug) : null;
@@ -461,14 +460,12 @@ function VCardPro_process_icon() {
 	exit;
 }
 
-// Builds a square PNG icon: the card's logo (priority) or photo 
 function VCardPro_build_icon($s, $size) {
 	$canvas = imagecreatetruecolor($size, $size);
 	$hex    = ltrim(VCardPro_sanitize_hex_color($s['theme_color'] ?? ''), '#');
 	$bg     = imagecolorallocate($canvas, hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2)));
 	imagefill($canvas, 0, 0, $bg);
 
-	// Logo takes priority over photo as the app icon source 
 	$source_file = $s['logo'] ?: $s['photo'];
 	$source_path = $source_file ? VCardPro_UPLOAD_DIR . $source_file : '';
 	$source_img  = ($source_path && file_exists($source_path)) ? @imagecreatefromstring((string)file_get_contents($source_path)) : false;
@@ -491,7 +488,7 @@ function VCardPro_build_icon($s, $size) {
 		imagefilledellipse($canvas, $cx, $head_cy, $head_d, $head_d, $white);
 		$body_w  = (int)($size * 0.62);
 		$body_h  = (int)($size * 0.5);
-		$body_cy = (int)($size * 0.86); // GD clips automatically at the canvas edge, giving a truncated "shoulders" shape
+		$body_cy = (int)($size * 0.86);
 		imagefilledellipse($canvas, $cx, $body_cy, $body_w, $body_h, $white);
 	}
 
@@ -503,24 +500,14 @@ function VCardPro_process_sw() {
 
 	while (ob_get_level() > 0) ob_get_clean();
 	header('Content-Type: application/javascript; charset=utf-8');
-	// Lets a service worker served from a nested plugin path claim scope
 	header('Service-Worker-Allowed: /');
 	header('Cache-Control: no-cache');
 	echo "self.addEventListener('install',function(e){self.skipWaiting();});\n";
 	echo "self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});\n";
-	echo "self.addEventListener('fetch',function(e){});\n"; // intentionally a no-op passthrough - no offline caching in phase 5
+	echo "self.addEventListener('fetch',function(e){});\n";
 	exit;
 }
 
-/* Explicit companion to get_vcard() for the <head> section. 
- *
- *   <head> ... <?php get_vcard_head('your-slug'); ?> </head>
- *   <body> ... <?php get_vcard('your-slug'); ?> ... </body>
- *
- * Both calls use the same slug. Safe to omit if you don't want the
- * Install-as-App feature for a given page - the card will still render fine,
- * it just won't be installable.
- */
 function get_vcard_head($slug) {
 	$card = VCardPro_get_card_by_slug($slug);
 	if (!$card || !$card['enabled']) return;
@@ -528,7 +515,6 @@ function get_vcard_head($slug) {
 	$s    = array_merge(VCardPro_default_settings(), json_decode($card['settings'], true) ?: []);
 	$name = htmlspecialchars($s['name'] ?: $slug);
 
-	// The manifest is fetched by the browser as its own separate request
 	$manifest_url = htmlspecialchars(VCardPro_page_link(['vc_manifest' => $slug, 'vc_start' => VCardPro_current_page_url()]));
 	$icon_url     = htmlspecialchars(VCardPro_page_link(['vc_icon' => $slug, 'size' => 180]));
 
@@ -540,7 +526,6 @@ function get_vcard_head($slug) {
 		. '<link rel="apple-touch-icon" href="' . $icon_url . '">';
 }
 
-// Registers the service worker via the theme-footer hook
 function VCardPro_register_service_worker() {
 	static $registered = false;
 	if ($registered) return;
@@ -553,7 +538,7 @@ function VCardPro_register_service_worker() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// QR CODE  (vendored single-file generator, no CDN/Composer - see vendor/qrcode)
+// QR CODE
 // ─────────────────────────────────────────────────────────────────────────────
 
 function VCardPro_qr_data_uri($text) {
@@ -575,29 +560,51 @@ function VCardPro_qr_data_uri($text) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UPLOAD HELPERS  (single-image picker, reused for photo + header image)
+// UPLOAD HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
 
-function VCardPro_scan_uploads() {
-	$images = [];
-	$dir    = VCardPro_UPLOAD_DIR;
-	if (!is_dir($dir)) return $images;
+function VCardPro_scan_uploads($subfolder = '') {
+	$subfolder  = trim(str_replace(['..', "\0"], '', (string)$subfolder), '/\\');
+	$base_dir   = rtrim(VCardPro_UPLOAD_DIR, '/\\') . '/';
+	$target_dir = $base_dir . ($subfolder !== '' ? $subfolder . '/' : '');
 
-	$iterator = new RecursiveIteratorIterator(
-		new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
-	);
-	foreach ($iterator as $file) {
-		if (!$file->isFile()) continue;
-		$ext = strtolower($file->getExtension());
-		if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'])) continue;
-		$rel = str_replace('\\', '/', substr($file->getPathname(), strlen($dir)));
-		$images[] = [
-			'filename' => $rel,
-			'basename' => basename($rel),
-			'url'      => VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $rel))),
-		];
+	$base_url   = rtrim(VCardPro_UPLOAD_URL, '/\\') . '/';
+	$target_url = $base_url . ($subfolder !== '' ? implode('/', array_map('rawurlencode', explode('/', $subfolder))) . '/' : '');
+
+	$folders = [];
+	$images  = [];
+
+	if (!is_dir($target_dir)) {
+		return ['folders' => $folders, 'images' => $images];
 	}
-	return $images;
+
+	// 1. Scan immediate subdirectories
+	$dirs = glob($target_dir . '*', GLOB_ONLYDIR);
+	if ($dirs) {
+		foreach ($dirs as $d) {
+			$name = basename($d);
+			$folders[] = [
+				'name' => $name,
+				'path' => ($subfolder !== '' ? $subfolder . '/' : '') . $name,
+			];
+		}
+	}
+
+	// 2. Scan immediate image files inside this folder
+	$files = glob($target_dir . '*.{jpg,jpeg,png,gif,webp,JPG,JPEG,PNG,GIF,WEBP}', GLOB_BRACE);
+	if ($files) {
+		foreach ($files as $file) {
+			$filename = basename($file);
+			$rel_path = ($subfolder !== '' ? $subfolder . '/' : '') . $filename;
+			$images[] = [
+				'filename' => $rel_path,
+				'basename' => $filename,
+				'url'      => $target_url . rawurlencode($filename),
+			];
+		}
+	}
+
+	return ['folders' => $folders, 'images' => $images];
 }
 
 function VCardPro_handle_upload() {
@@ -609,6 +616,15 @@ function VCardPro_handle_upload() {
 	if (!in_array($mime, $allowed_mime)) return ['ok' => false, 'msg' => 'Unsupported file type'];
 	if ($file['size'] > 8 * 1024 * 1024) return ['ok' => false, 'msg' => 'File exceeds 8 MB'];
 
+	// Resolve destination directory from current folder
+	$subfolder  = trim(str_replace(['..', "\0"], '', (string)($_POST['folder'] ?? '')), '/\\');
+	$base_dir   = rtrim(VCardPro_UPLOAD_DIR, '/\\') . '/';
+	$target_dir = $base_dir . ($subfolder !== '' ? $subfolder . '/' : '');
+
+	if (!is_dir($target_dir)) {
+		@mkdir($target_dir, 0755, true);
+	}
+
 	$ext      = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 	$safe_ext = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp']) ? $ext : 'jpg';
 	$base     = strtolower(pathinfo($file['name'], PATHINFO_FILENAME));
@@ -616,13 +632,14 @@ function VCardPro_handle_upload() {
 	$base     = preg_replace('/-+/', '-', trim($base, '-'));
 	$base     = $base ?: 'image';
 	$filename = $base . '.' . $safe_ext;
-	if (file_exists(VCardPro_UPLOAD_DIR . $filename)) {
+
+	if (file_exists($target_dir . $filename)) {
 		$i = 1;
-		while (file_exists(VCardPro_UPLOAD_DIR . $base . '-' . $i . '.' . $safe_ext)) { $i++; }
+		while (file_exists($target_dir . $base . '-' . $i . '.' . $safe_ext)) { $i++; }
 		$filename = $base . '-' . $i . '.' . $safe_ext;
 	}
 
-	$dest = VCardPro_UPLOAD_DIR . $filename;
+	$dest = $target_dir . $filename;
 	if (!move_uploaded_file($file['tmp_name'], $dest)) {
 		return ['ok' => false, 'msg' => 'Upload failed'];
 	}
@@ -631,18 +648,21 @@ function VCardPro_handle_upload() {
 	$imgmanip = GSADMININCPATH . 'imagemanipulation.php';
 	if (file_exists($imgmanip)) {
 		require_once($imgmanip);
-		if (function_exists('genStdThumb')) genStdThumb('', $filename);
+		if (function_exists('genStdThumb')) genStdThumb($subfolder, $filename);
 	}
 
+	$rel_filename = ($subfolder !== '' ? $subfolder . '/' : '') . $filename;
+	$url_path     = ($subfolder !== '' ? implode('/', array_map('rawurlencode', explode('/', $subfolder))) . '/' : '') . rawurlencode($filename);
+
 	return ['ok' => true, 'image' => [
-		'filename' => $filename,
+		'filename' => $rel_filename,
 		'basename' => $filename,
-		'url'      => VCardPro_UPLOAD_URL . rawurlencode($filename),
+		'url'      => rtrim(VCardPro_UPLOAD_URL, '/\\') . '/' . $url_path,
 	]];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ADMIN PAGE  (entry point called by GS - routes to sub-pages)
+// ADMIN PAGE
 // ─────────────────────────────────────────────────────────────────────────────
 
 function VCardPro_admin_page() {
@@ -658,7 +678,7 @@ function VCardPro_admin_page() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ADMIN AJAX ENDPOINTS  (only reached from VCardPro_admin_page())
+// ADMIN AJAX ENDPOINTS
 // ─────────────────────────────────────────────────────────────────────────────
 
 function VCardPro_handle_ajax($action) {
@@ -679,25 +699,26 @@ function VCardPro_handle_ajax($action) {
 			$defaults = VCardPro_default_settings();
 			$settings = [];
 			foreach ($defaults as $key => $default) {
-				if (in_array($key, ['name', 'services', 'products', 'gallery', 'hours', 'description', 'show_map', 'custom_links', 'theme_color', 'services_carousel', 'products_carousel', 'gallery_carousel'], true)) continue; // handled separately below
+				if (in_array($key, ['name', 'services', 'products', 'gallery', 'hours', 'description', 'show_map', 'custom_links', 'theme_color', 'services_carousel', 'products_carousel', 'gallery_carousel'], true)) continue;
 				$raw = $_POST[$key] ?? $default;
-				// header_youtube / social_* / address may contain URLs
 				$settings[$key] = is_string($raw) ? trim($raw) : $default;
 			}
-			// name is derived from first + last
-			$settings['name']         = trim($settings['first_name'] . ' ' . $settings['last_name']);
-			$settings['address']     = trim(strip_tags((string)($_POST['address'] ?? '')));
-			$settings['description'] = trim(strip_tags((string)($_POST['description'] ?? '')));
-			$settings['show_map']     = !empty($_POST['show_map']);
-			$settings['theme_color'] = VCardPro_sanitize_hex_color($_POST['theme_color'] ?? '');
+			$settings['name']              = trim($settings['first_name'] . ' ' . $settings['last_name']);
+			$settings['photo']             = trim(str_replace(['..', "\0"], '', (string)($settings['photo'] ?? '')));
+			$settings['logo']              = trim(str_replace(['..', "\0"], '', (string)($settings['logo'] ?? '')));
+			$settings['header_image']      = trim(str_replace(['..', "\0"], '', (string)($settings['header_image'] ?? '')));
+			$settings['address']          = trim(strip_tags((string)($_POST['address'] ?? '')));
+			$settings['description']      = trim(strip_tags((string)($_POST['description'] ?? '')));
+			$settings['show_map']          = !empty($_POST['show_map']);
+			$settings['theme_color']       = VCardPro_sanitize_hex_color($_POST['theme_color'] ?? '');
 			$settings['services_carousel'] = !empty($_POST['services_carousel']);
 			$settings['products_carousel'] = !empty($_POST['products_carousel']);
 			$settings['gallery_carousel']  = !empty($_POST['gallery_carousel']);
-			$settings['services']    = VCardPro_sanitize_repeat_items($_POST['services_json'] ?? '[]');
-			$settings['products']    = VCardPro_sanitize_repeat_items($_POST['products_json'] ?? '[]');
-			$settings['gallery']      = VCardPro_sanitize_gallery_items($_POST['gallery_json'] ?? '[]');
-			$settings['custom_links'] = VCardPro_sanitize_custom_links($_POST['custom_links_json'] ?? '[]');
-			$settings['hours']        = VCardPro_sanitize_hours($_POST['hours'] ?? []);
+			$settings['services']         = VCardPro_sanitize_repeat_items($_POST['services_json'] ?? '[]');
+			$settings['products']         = VCardPro_sanitize_repeat_items($_POST['products_json'] ?? '[]');
+			$settings['gallery']          = VCardPro_sanitize_gallery_items($_POST['gallery_json'] ?? '[]');
+			$settings['custom_links']     = VCardPro_sanitize_custom_links($_POST['custom_links_json'] ?? '[]');
+			$settings['hours']            = VCardPro_sanitize_hours($_POST['hours'] ?? []);
 
 			$db = VCardPro_db();
 			if ($id) {
@@ -731,7 +752,13 @@ function VCardPro_handle_ajax($action) {
 		}
 
 		case 'list_uploads': {
-			echo json_encode(['ok' => true, 'images' => VCardPro_scan_uploads()]);
+			$folder = $_GET['folder'] ?? '';
+			$res = VCardPro_scan_uploads($folder);
+			echo json_encode([
+				'ok'      => true,
+				'folders' => $res['folders'],
+				'images'  => $res['images'],
+			]);
 			exit;
 		}
 
@@ -748,7 +775,6 @@ function VCardPro_handle_ajax($action) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FRONT-END TEMPLATE TAG
-/* Usage in theme:  <?php get_vcard('some-slug'); ?> */
 // ─────────────────────────────────────────────────────────────────────────────
 
 function get_vcard($slug) {
@@ -770,7 +796,8 @@ function get_vcard($slug) {
 
 	// Header
 	if ($s['header_type'] === 'image' && $s['header_image']) {
-		echo '<div class="vc-header vc-header-image" style="background-image:url(\'' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($s['header_image'])) . '\')"></div>';
+		$h_img_url = VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $s['header_image'])));
+		echo '<div class="vc-header vc-header-image" style="background-image:url(\'' . htmlspecialchars($h_img_url) . '\')"></div>';
 	} elseif ($s['header_type'] === 'youtube' && $s['header_youtube']) {
 		$vid = VCardPro_youtube_id($s['header_youtube']);
 		if ($vid) {
@@ -779,17 +806,19 @@ function get_vcard($slug) {
 	}
 
 	// Photo + name/title/company
-	// Logo is used as a small badge on the photo
 	echo '<div class="vc-identity">';
+	$photo_url = $s['photo'] ? (VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $s['photo'])))) : '';
+	$logo_url  = $s['logo']  ? (VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $s['logo']))))  : '';
+
 	if ($s['photo'] && $s['logo']) {
 		echo '<div class="vc-avatar-wrap">';
-		echo '<img class="vc-photo" src="' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($s['photo'])) . '" alt="' . htmlspecialchars($s['name']) . '">';
-		echo '<img class="vc-logo-badge" src="' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($s['logo'])) . '" alt="' . htmlspecialchars(strip_tags(i18n_r('VCardPro/lang_Logo'))) . '">';
+		echo '<img class="vc-photo" src="' . htmlspecialchars($photo_url) . '" alt="' . htmlspecialchars($s['name']) . '">';
+		echo '<img class="vc-logo-badge" src="' . htmlspecialchars($logo_url) . '" alt="' . htmlspecialchars(strip_tags(i18n_r('VCardPro/lang_Logo'))) . '">';
 		echo '</div>';
 	} elseif ($s['photo']) {
-		echo '<img class="vc-photo" src="' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($s['photo'])) . '" alt="' . htmlspecialchars($s['name']) . '">';
+		echo '<img class="vc-photo" src="' . htmlspecialchars($photo_url) . '" alt="' . htmlspecialchars($s['name']) . '">';
 	} elseif ($s['logo']) {
-		echo '<img class="vc-photo" src="' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($s['logo'])) . '" alt="' . htmlspecialchars($s['name']) . '">';
+		echo '<img class="vc-photo" src="' . htmlspecialchars($logo_url) . '" alt="' . htmlspecialchars($s['name']) . '">';
 	}
 	if ($s['name'])    echo '<h2 class="vc-name">' . htmlspecialchars($s['name']) . '</h2>';
 	if ($s['title'])   echo '<p class="vc-title">' . htmlspecialchars($s['title']) . '</p>';
@@ -818,8 +847,9 @@ function get_vcard($slug) {
 	if (!empty($s['custom_links'])) {
 		echo '<div class="vc-links"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_Section_CustomLinks_Info') . '</h3></div><div class="vc-links-grid">';
 		foreach ($s['custom_links'] as $link) {
-			$icon = !empty($link['icon'])
-				? '<img class="vc-link-icon" src="' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($link['icon'])) . '" alt="">'
+			$icon_url = !empty($link['icon']) ? (VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $link['icon'])))) : '';
+			$icon = $icon_url
+				? '<img class="vc-link-icon" src="' . htmlspecialchars($icon_url) . '" alt="">'
 				: VCardPro_icon('link');
 			$label = $link['label'] !== '' ? $link['label'] : $link['url'];
 			echo '<a class="vc-link-row" href="' . htmlspecialchars($link['url']) . '" target="_blank" rel="noopener">'
@@ -917,19 +947,18 @@ function get_vcard($slug) {
 		echo '<p class="vc-share-url">' . htmlspecialchars($page_url) . '</p>';
 		echo '<div class="vc-share-grid">';
 		
-		// Share options
 		$share_options = [
 			'facebook' => ['icon' => 'facebook', 'url' => 'https://www.facebook.com/sharer/sharer.php?u=' . $share_url, 'label' => 'Facebook'],
-			'twitter' => ['icon' => 'twitter', 'url' => 'https://twitter.com/intent/tweet?text=' . $share_title . '&url=' . $share_url, 'label' => 'Twitter'],
+			'twitter'  => ['icon' => 'twitter',  'url' => 'https://twitter.com/intent/tweet?text=' . $share_title . '&url=' . $share_url, 'label' => 'Twitter'],
 			'linkedin' => ['icon' => 'linkedin', 'url' => 'https://www.linkedin.com/sharing/share-offsite/?url=' . $share_url, 'label' => 'LinkedIn'],
 			'whatsapp' => ['icon' => 'whatsapp', 'url' => 'https://wa.me/?text=' . $share_title . '%20' . $share_url, 'label' => 'WhatsApp'],
-			'email' => ['icon' => 'email', 'url' => 'mailto:?subject=' . $share_title . '&body=' . $share_url, 'label' => 'Email'],
-			'copy' => ['icon' => 'copy', 'url' => '#', 'label' => i18n_r('VCardPro/lang_Copy_Link'), 'onclick' => 'VCardPro_copyLink(\'' . htmlspecialchars($page_url) . '\', \'' . htmlspecialchars($dom_id) . '\')'],
+			'email'    => ['icon' => 'email',    'url' => 'mailto:?subject=' . $share_title . '&body=' . $share_url, 'label' => 'Email'],
+			'copy'     => ['icon' => 'copy',     'url' => '#', 'label' => i18n_r('VCardPro/lang_Copy_Link'), 'onclick' => 'VCardPro_copyLink(\'' . htmlspecialchars($page_url) . '\', \'' . htmlspecialchars($dom_id) . '\')'],
 		];
 		
 		foreach ($share_options as $key => $option) {
 			$onclick = isset($option['onclick']) ? ' onclick="' . $option['onclick'] . '"' : '';
-			$href = $option['url'] !== '#' ? ' href="' . htmlspecialchars($option['url']) . '" target="_blank" rel="noopener"' : ' href="#"';
+			$href    = $option['url'] !== '#' ? ' href="' . htmlspecialchars($option['url']) . '" target="_blank" rel="noopener"' : ' href="#"';
 			echo '<a class="vc-share-item vc-share-' . $key . '"' . $href . $onclick . '>';
 			echo '<span class="vc-share-icon">' . VCardPro_icon($option['icon']) . '</span>';
 			echo '<span class="vc-share-label">' . $option['label'] . '</span>';
@@ -985,7 +1014,6 @@ function get_vcard($slug) {
 			}
 			document.body.removeChild(textarea);
 		}
-		// Close modal when clicking outside
 		document.addEventListener("click", function(e) {
 			if (e.target.classList && e.target.classList.contains("vc-share-modal")) {
 				e.target.style.display = "none";
@@ -1051,7 +1079,6 @@ function get_vcard($slug) {
 	echo '</div><!-- .vc-card -->';
 }
 
-// Renders the gallery grid + registers GLightbox assets/init for this card's images
 function VCardPro_render_gallery($images, $card_id, $use_carousel = false) {
 	$gid = 'vc-gallery-' . $card_id;
 
@@ -1063,7 +1090,7 @@ function VCardPro_render_gallery($images, $card_id, $use_carousel = false) {
 	if ($use_carousel) {
 		$slides = [];
 		foreach ($images as $img) {
-			$thumb = VCardPro_UPLOAD_URL . rawurlencode($img['image']);
+			$thumb = VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['image'])));
 			$cap   = htmlspecialchars($img['caption']);
 			$glb   = ' data-glightbox="' . ($cap !== '' ? 'title: ' . $cap : '') . '"';
 			$slides[] = '<a href="' . htmlspecialchars($thumb) . '"' . $glb . ' class="vc-gallery-item">'
@@ -1076,7 +1103,7 @@ function VCardPro_render_gallery($images, $card_id, $use_carousel = false) {
 	} else {
 		echo '<div class="vc-gallery" id="' . htmlspecialchars($gid) . '">';
 		foreach ($images as $img) {
-			$thumb = VCardPro_UPLOAD_URL . rawurlencode($img['image']);
+			$thumb = VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['image'])));
 			$cap   = htmlspecialchars($img['caption']);
 			$glb   = ' data-glightbox="' . ($cap !== '' ? 'title: ' . $cap : '') . '"';
 			echo '<a href="' . htmlspecialchars($thumb) . '"' . $glb . ' class="vc-gallery-item">';
@@ -1114,7 +1141,6 @@ function VCardPro_enqueue_lightbox() {
 	});
 }
 
-// Splide carousel (https://splidejs.com): Services/Products/Gallery.
 function VCardPro_enqueue_splide() {
 	static $printed = false;
 	if ($printed) return;
@@ -1153,7 +1179,6 @@ function VCardPro_render_carousel($carousel_id, $slides, $per_page = 2) {
 	return $html;
 }
 
-// Renders the Business Hours table with an Open now / Closed now badge.
 function VCardPro_render_hours($hours) {
 	$today_key = VCardPro_hours_today_key();
 	$is_open   = VCardPro_is_open_now($hours);
@@ -1165,7 +1190,7 @@ function VCardPro_render_hours($hours) {
 		$ranges = array_values(array_filter((array)($day['ranges'] ?? []), function($r) {
 			return !empty($r['open']) && !empty($r['close']);
 		}));
-		if (!$closed && empty($ranges)) continue; // nothing configured for this day - skip it entirely
+		if (!$closed && empty($ranges)) continue;
 
 		$rows[] = ['label' => i18n_r($lang_key), 'is_today' => ($key === $today_key), 'closed' => $closed, 'ranges' => $ranges];
 	}
@@ -1192,11 +1217,11 @@ function VCardPro_render_hours($hours) {
 	echo '</table></div>';
 }
 
-// Renders the markup for a single Services/Products style {image,title,description} card
 function VCardPro_render_single_card_item($item) {
 	$html = '<div class="vc-card-item">';
 	if (!empty($item['image'])) {
-		$html .= '<img class="vc-card-item-img" src="' . htmlspecialchars(VCardPro_UPLOAD_URL . rawurlencode($item['image'])) . '" alt="' . htmlspecialchars($item['title']) . '">';
+		$img_url = VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $item['image'])));
+		$html .= '<img class="vc-card-item-img" src="' . htmlspecialchars($img_url) . '" alt="' . htmlspecialchars($item['title']) . '">';
 	}
 	if (!empty($item['title']) || !empty($item['description'])) {
 		$html .= '<div class="vc-card-item-body">';
@@ -1208,7 +1233,6 @@ function VCardPro_render_single_card_item($item) {
 	return $html;
 }
 
-// Renders a Services/Products style grid of {image,title,description} cards
 function VCardPro_render_card_grid($items, $css_class, $carousel_id = null) {
 	if ($carousel_id) {
 		$slides = array_map('VCardPro_render_single_card_item', $items);
@@ -1225,7 +1249,7 @@ function VCardPro_render_card_grid($items, $css_class, $carousel_id = null) {
 
 function VCardPro_youtube_id($input) {
 	$input = trim($input);
-	if (preg_match('/^[A-Za-z0-9_-]{11}$/', $input)) return $input; // already a bare video ID
+	if (preg_match('/^[A-Za-z0-9_-]{11}$/', $input)) return $input;
 	if (preg_match('#(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})#', $input, $m)) {
 		return $m[1];
 	}
@@ -1259,7 +1283,6 @@ function VCardPro_social_links($s) {
 		'youtube'  => ['label' => 'YouTube',  'url' => $s['social_youtube'],  'icon' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-2C18.88 4 12 4 12 4s-6.88 0-8.59.42a2.78 2.78 0 0 0-1.95 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.95 2C5.12 19.5 12 19.5 12 19.5s6.88 0 8.59-.42a2.78 2.78 0 0 0 1.95-2 29 29 0 0 0 .46-5.33 29 29 0 0 0-.46-5.33zM9.75 15.02V8.48l5.75 3.27z"/></svg>'],
 		'x'        => ['label' => 'X',        'url' => $s['social_x'],        'icon' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.6 8.68L23.3 22h-6.87l-5.38-7.03L4.9 22H1.8l8.13-9.29L1 2h7.04l4.86 6.43L18.9 2zm-1.2 18.2h1.7L7.4 3.7H5.58L17.7 20.2z"/></svg>'],
 	];
-	// whatsapp and email reuse the Contact section's own values as icons too, when present
 	if (!empty($s['whatsapp'])) {
 		$defs['wa'] = ['label' => 'WhatsApp', 'url' => 'https://wa.me/' . preg_replace('/[^0-9]/', '', $s['whatsapp']), 'icon' => VCardPro_icon('whatsapp')];
 	}

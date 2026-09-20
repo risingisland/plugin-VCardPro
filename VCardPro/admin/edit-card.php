@@ -283,6 +283,12 @@ function vcp_thumb_url($filename) {
 			<h4><?php i18n('VCardPro/lang_PickImage'); ?></h4>
 			<button type="button" class="vcp-modal-close" id="vcp-modal-close">&times;</button>
 		</div>
+
+		<!-- Breadcrumb Path Bar -->
+		<div class="vcp-modal-nav">
+			<span class="vcp-breadcrumb" id="vcp-breadcrumb"></span>
+		</div>
+
 		<div class="vcp-modal-tabs">
 			<button type="button" class="vcp-tab active" data-tab="browse"><?php i18n('VCardPro/lang_BrowseUploads'); ?></button>
 			<button type="button" class="vcp-tab" data-tab="upload"><?php i18n('VCardPro/lang_UploadNew'); ?></button>
@@ -292,6 +298,9 @@ function vcp_thumb_url($filename) {
 			<div class="vcp-grid" id="vcp-grid"></div>
 		</div>
 		<div id="vcp-tab-upload" style="display:none;">
+			<div class="vcp-upload-target-info">
+				Target folder: <strong id="vcp-upload-target-folder">/</strong>
+			</div>
 			<input type="file" id="vcp-upload-input" accept="image/jpeg,image/png,image/gif,image/webp">
 			<p id="vcp-upload-status"></p>
 		</div>
@@ -344,6 +353,12 @@ function vcp_thumb_url($filename) {
 .vcp-modal-head{display:flex;justify-content:space-between;align-items:center;padding:.85rem 1.1rem;border-bottom:1px solid #eef0f3}
 .vcp-modal-head h4{margin:0}
 .vcp-modal-close{background:none;border:none;font-size:1.4rem;cursor:pointer;line-height:1;color:#6b7280}
+.vcp-modal-nav{padding:.5rem 1.1rem 0;font-size:.85rem;color:#4b5563;white-space:nowrap;overflow-x:auto}
+.vcp-breadcrumb a{color:#2764e7;text-decoration:none;cursor:pointer}
+.vcp-breadcrumb a:hover{text-decoration:underline}
+.vcp-breadcrumb span.sep{margin:0 .35rem;color:#9ca3af}
+.vcp-upload-target-info{margin-bottom:.75rem;font-size:.85rem;color:#4b5563}
+
 .vcp-modal-tabs{display:flex;gap:.4rem;padding:.6rem 1.1rem 0}
 .vcp-tab{background:#f4f6f9;border:none;border-radius:6px 6px 0 0;padding:.45rem .9rem;cursor:pointer;font-size:.875rem}
 .vcp-tab.active{background:#2764e7;color:#fff}
@@ -352,6 +367,11 @@ function vcp_thumb_url($filename) {
 .vcp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:.5rem}
 .vcp-grid-img{cursor:pointer;border:1px solid #eef0f3;border-radius:6px;overflow:hidden;aspect-ratio:1/1}
 .vcp-grid-img img{width:100%;height:100%;object-fit:cover;display:block}
+
+.vcp-grid-folder{cursor:pointer;border:1px dashed #cbd5e1;border-radius:6px;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;padding:.4rem;text-align:center;box-sizing:border-box}
+.vcp-grid-folder:hover{background:#e2e8f0;border-color:#94a3b8}
+.vcp-grid-folder svg{width:32px;height:32px;fill:#f59e0b;margin-bottom:.25rem;flex-shrink:0}
+.vcp-grid-folder-name{font-size:.75rem;word-break:break-word;line-height:1.2;color:#334155;font-weight:500;max-height:2.4em;overflow:hidden}
 
 .vcp-admin .vcp-card-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem;margin-bottom:.85rem}
 .vcp-admin .vcp-gallery-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
@@ -566,8 +586,7 @@ function vcp_thumb_url($filename) {
 		document.getElementById('vcp-products-rows').appendChild(makeRepeatRow());
 	});
 
-	// Delegated card controls (remove / move up / move down) - works for cards
-	// added dynamically after page load
+	// Delegated card controls (remove / move up / move down)
 	document.addEventListener('click', function(e){
 		var row = e.target.closest('.vcp-card-item');
 		if (!row) return;
@@ -582,9 +601,7 @@ function vcp_thumb_url($filename) {
 		}
 	});
 
-	// Drag-and-drop reordering for Services/Products/Gallery cards. Delegated on
-	// document so it works uniformly across all three grids and any dynamically
-	// added cards, without per-card wiring.
+	// Drag-and-drop reordering for cards
 	var draggedCard = null;
 	document.addEventListener('dragstart', function(e){
 		var card = e.target.closest('.vcp-card-item');
@@ -602,7 +619,7 @@ function vcp_thumb_url($filename) {
 		if (!draggedCard) return;
 		var card = e.target.closest('.vcp-card-item');
 		if (!card || card === draggedCard) return;
-		if (card.parentNode !== draggedCard.parentNode) return; // don't allow dragging between different lists
+		if (card.parentNode !== draggedCard.parentNode) return;
 		e.preventDefault();
 		var rect = card.getBoundingClientRect();
 		var before = (e.clientY - rect.top) < (rect.height / 2);
@@ -622,8 +639,7 @@ function vcp_thumb_url($filename) {
 		return out;
 	}
 
-	// ── Business Hours: hide (not just disable) both ranges when a day is "Closed" -
-	// avoids leaving a wide row of greyed-out, unusable time inputs taking up space
+	// ── Business Hours
 	document.addEventListener('change', function(e){
 		if (!e.target.classList.contains('vcp-hours-closed')) return;
 		var tr = e.target.closest('tr');
@@ -643,7 +659,6 @@ function vcp_thumb_url($filename) {
 		document.getElementById('vcp-links-json').value = JSON.stringify(serializeLinksList('vcp-links-rows'));
 		var fd = new FormData(form);
 		fd.append('vc_action', 'save_card');
-		// checkbox is only present in FormData when checked; ensure explicit 0/1
 		if (!form.elements.enabled.checked) fd.delete('enabled'); else fd.set('enabled', '1');
 		if (!form.elements.show_map.checked) fd.delete('show_map'); else fd.set('show_map', '1');
 		if (!form.elements.services_carousel.checked) fd.delete('services_carousel'); else fd.set('services_carousel', '1');
@@ -665,15 +680,20 @@ function vcp_thumb_url($filename) {
 			.catch(function(){ showMsg(<?= json_encode(strip_tags(i18n_r('VCardPro/lang_SaveFailed'))) ?>, false); });
 	});
 
-	// ── Image picker ────────────────────────────────────────────────────────
-	var modal      = document.getElementById('vcp-modal');
-	var closeBtn   = document.getElementById('vcp-modal-close');
-	var grid       = document.getElementById('vcp-grid');
-	var search     = document.getElementById('vcp-search');
-	var uploadIn   = document.getElementById('vcp-upload-input');
-	var uploadSt   = document.getElementById('vcp-upload-status');
-	var images     = [];
-	var currentPicker = null; // the .vcp-picker wrapper currently being filled
+	// ── Image picker (Folder & Path Aware) ───────────────────────────────────
+	var modal        = document.getElementById('vcp-modal');
+	var closeBtn     = document.getElementById('vcp-modal-close');
+	var grid         = document.getElementById('vcp-grid');
+	var search       = document.getElementById('vcp-search');
+	var uploadIn     = document.getElementById('vcp-upload-input');
+	var uploadSt     = document.getElementById('vcp-upload-status');
+	var breadcrumb   = document.getElementById('vcp-breadcrumb');
+	var targetPathEl = document.getElementById('vcp-upload-target-folder');
+
+	var images        = [];
+	var folders       = [];
+	var currentFolder = ''; // Empty string represents root upload directory
+	var currentPicker = null;
 
 	document.addEventListener('click', function(e){
 		var btn = e.target.closest('.vcp-choose-btn');
@@ -683,13 +703,12 @@ function vcp_thumb_url($filename) {
 		document.getElementById('vcp-tab-browse').style.display = '';
 		document.getElementById('vcp-tab-upload').style.display = 'none';
 		modal.style.display = 'flex';
-		loadImages();
+		loadFolder(currentFolder);
 	});
+
 	if (closeBtn) closeBtn.addEventListener('click', function(){ modal.style.display = 'none'; });
 	if (modal) modal.addEventListener('click', function(e){ if (e.target === modal) modal.style.display = 'none'; });
 
-	// Remove-image buttons on Photo/Logo pickers - clears the value, hides the
-	// preview and this button (Choose Photo/Logo stays, to add a new one)
 	document.addEventListener('click', function(e){
 		var btn = e.target.closest('.vcp-remove-picker');
 		if (!btn) return;
@@ -712,39 +731,96 @@ function vcp_thumb_url($filename) {
 		});
 	});
 
-	function loadImages(force) {
-		if (images.length && !force) { renderGrid(); return; }
+	function updateBreadcrumb() {
+		if (targetPathEl) {
+			targetPathEl.textContent = '/' + (currentFolder ? currentFolder + '/' : '');
+		}
+		var parts = currentFolder ? currentFolder.split('/') : [];
+		var html = '<a data-path="">Home</a>';
+		var accumulated = '';
+
+		parts.forEach(function(p){
+			accumulated += (accumulated ? '/' : '') + p;
+			html += '<span class="sep">/</span><a data-path="' + escapeAttr(accumulated) + '">' + escapeHtml(p) + '</a>';
+		});
+		breadcrumb.innerHTML = html;
+	}
+
+	breadcrumb.addEventListener('click', function(e){
+		var link = e.target.closest('a');
+		if (!link) return;
+		loadFolder(link.dataset.path || '');
+	});
+
+	function loadFolder(folderPath) {
+		currentFolder = folderPath || '';
+		updateBreadcrumb();
 		grid.innerHTML = '<p>' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_Loading'))) ?> + '</p>';
-		fetch(ajaxUrl + '&vc_action=list_uploads')
+
+		fetch(ajaxUrl + '&vc_action=list_uploads&folder=' + encodeURIComponent(currentFolder))
 			.then(function(r){ return r.json(); })
 			.then(function(res){
-				images = res.images || [];
+				folders = res.folders || [];
+				images  = res.images  || [];
 				renderGrid();
+			})
+			.catch(function(){
+				grid.innerHTML = '<p>' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_SaveFailed'))) ?> + '</p>';
 			});
 	}
 
 	function renderGrid() {
 		var filter = (search.value || '').toLowerCase().trim();
-		var list = filter ? images.filter(function(img){ return img.filename.toLowerCase().indexOf(filter) !== -1; }) : images;
-		if (!list.length) {
-			grid.innerHTML = '<p>' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_NoImages'))) ?> + '</p>';
-			return;
-		}
 		var out = '';
-		list.forEach(function(img){
-			out += '<div class="vcp-grid-img" data-filename="' + img.filename.replace(/"/g,'&quot;') + '" title="' + img.filename.replace(/"/g,'&quot;') + '">'
+
+		// Back navigation button if within a subfolder
+		if (currentFolder && !filter) {
+			var upParts = currentFolder.split('/');
+			upParts.pop();
+			var upPath = upParts.join('/');
+			out += '<div class="vcp-grid-folder" data-folder="' + escapeAttr(upPath) + '">'
+				+ '<svg viewBox="0 0 24 24"><path d="M19 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H19z"/></svg>'
+				+ '<span class="vcp-grid-folder-name"></span></div>';
+		}
+
+		// Folders
+		folders.forEach(function(f){
+			var folderName = typeof f === 'object' ? f.name : f;
+			var folderPath = typeof f === 'object' ? f.path : (currentFolder ? currentFolder + '/' + folderName : folderName);
+			if (filter && folderName.toLowerCase().indexOf(filter) === -1) return;
+
+			out += '<div class="vcp-grid-folder" data-folder="' + escapeAttr(folderPath) + '">'
+				+ '<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8z"/></svg>'
+				+ '<span class="vcp-grid-folder-name">' + escapeHtml(folderName) + '</span></div>';
+		});
+
+		// Images
+		var filteredImgs = filter ? images.filter(function(img){ return img.filename.toLowerCase().indexOf(filter) !== -1; }) : images;
+		filteredImgs.forEach(function(img){
+			out += '<div class="vcp-grid-img" data-filename="' + escapeAttr(img.filename) + '" title="' + escapeAttr(img.filename) + '">'
 				+ '<img src="' + img.url + '" loading="lazy">'
 				+ '</div>';
 		});
+
+		if (!out) {
+			grid.innerHTML = '<p>' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_NoImages'))) ?> + '</p>';
+			return;
+		}
 		grid.innerHTML = out;
 	}
 
 	if (search) search.addEventListener('input', function(){ renderGrid(); });
 
 	if (grid) grid.addEventListener('click', function(e){
-		var el = e.target.closest('.vcp-grid-img');
-		if (!el || !currentPicker) return;
-		applyImage(el.dataset.filename, el.querySelector('img').src);
+		var folderEl = e.target.closest('.vcp-grid-folder');
+		if (folderEl) {
+			loadFolder(folderEl.dataset.folder);
+			return;
+		}
+
+		var imgEl = e.target.closest('.vcp-grid-img');
+		if (!imgEl || !currentPicker) return;
+		applyImage(imgEl.dataset.filename, imgEl.querySelector('img').src);
 	});
 
 	function applyImage(filename, url) {
@@ -761,9 +837,12 @@ function vcp_thumb_url($filename) {
 	if (uploadIn) uploadIn.addEventListener('change', function(){
 		var file = uploadIn.files && uploadIn.files[0];
 		if (!file || !currentPicker) return;
+
 		var fd = new FormData();
 		fd.append('vc_action', 'upload_image');
 		fd.append('image', file);
+		fd.append('folder', currentFolder);
+
 		uploadSt.textContent = <?= json_encode(strip_tags(i18n_r('VCardPro/lang_Uploading'))) ?>;
 		fetch(ajaxUrl, {method: 'POST', body: fd})
 			.then(function(r){ return r.json(); })
@@ -771,11 +850,14 @@ function vcp_thumb_url($filename) {
 				uploadSt.textContent = '';
 				uploadIn.value = '';
 				if (res.ok) {
-					images = []; // invalidate cache so Browse tab reflects the new upload
+					loadFolder(currentFolder);
 					applyImage(res.image.filename, res.image.url);
 				} else {
 					uploadSt.textContent = res.msg || <?= json_encode(strip_tags(i18n_r('VCardPro/lang_SaveFailed'))) ?>;
 				}
+			})
+			.catch(function(){
+				uploadSt.textContent = <?= json_encode(strip_tags(i18n_r('VCardPro/lang_SaveFailed'))) ?>;
 			});
 	});
 })();

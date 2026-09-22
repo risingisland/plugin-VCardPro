@@ -1306,7 +1306,7 @@ function VCardPro_print_frontend_css() {
 	<style>
 	body {background-image: url("<?php echo VCardPro_PLUGIN_URL ?>assets/bg.jpg");}
 	.vc-card{font-family:system-ui,sans-serif;max-width:500px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08);border:1px solid var(--vc-accent-tint-border)}
-	.vc-header{width:100%;height:140px;background:#e9edf3;background-size:cover;background-position:center}
+	.vc-header{width:100%;height:180px;background:#e9edf3;background-size:cover;background-position:center}
 	.vc-header-video{height:auto;aspect-ratio:16/9}
 	.vc-header-video iframe{width:100%;height:100%;aspect-ratio:16/9;display:block;border:0}
 	.vc-identity{text-align:center;padding:0 1.25rem 1rem}

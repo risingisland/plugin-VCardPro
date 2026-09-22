@@ -9,6 +9,7 @@ $s = array_merge(VCardPro_default_settings(), $card ? (json_decode($card['settin
 $card_id = $card['id'] ?? 0;
 $slug    = $card['slug'] ?? '';
 $enabled = $card ? (bool)$card['enabled'] : true;
+$vcp_nonce = VCardPro_get_token();
 
 $first_name = $s['first_name'];
 $last_name  = $s['last_name'];
@@ -23,7 +24,7 @@ function vcp_thumb_url($filename) {
 	return VCardPro_UPLOAD_URL . rawurlencode($filename);
 }
 ?>
-<div class="vcp-admin">
+<div class="vcp-admin" data-nonce="<?= htmlspecialchars($vcp_nonce) ?>">
 
 <form id="vcp-form" class="vcp-form">
 
@@ -308,7 +309,6 @@ function vcp_thumb_url($filename) {
 </div>
 
 <style>
-/* Scope everything under .vcp-admin  */
 .vcp-admin{font-family:inherit}
 .vcp-admin .vcp-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem;position:sticky;top:0;background:#fff;padding:.5rem 0;z-index:10}
 .vcp-admin .vcp-topbar h3{margin:0}
@@ -404,10 +404,11 @@ function vcp_thumb_url($filename) {
 
 <script>
 (function(){
-	var ajaxUrl   = '?id=<?= VCardPro_SLUG ?>';
+	var ajaxUrl   = 'load.php?id=<?= VCardPro_SLUG ?>';
 	var form      = document.getElementById('vcp-form');
 	var toast     = document.getElementById('vcp-toast');
 	var headerSel = document.getElementById('vcp-header-type');
+	var nonce     = document.querySelector('.vcp-admin').dataset.nonce;
 	var toastTimer = null;
 
 	function showMsg(text, ok) {
@@ -659,6 +660,7 @@ function vcp_thumb_url($filename) {
 		document.getElementById('vcp-links-json').value = JSON.stringify(serializeLinksList('vcp-links-rows'));
 		var fd = new FormData(form);
 		fd.append('vc_action', 'save_card');
+		fd.append('vcp_nonce', nonce);
 		if (!form.elements.enabled.checked) fd.delete('enabled'); else fd.set('enabled', '1');
 		if (!form.elements.show_map.checked) fd.delete('show_map'); else fd.set('show_map', '1');
 		if (!form.elements.services_carousel.checked) fd.delete('services_carousel'); else fd.set('services_carousel', '1');
@@ -757,7 +759,7 @@ function vcp_thumb_url($filename) {
 		updateBreadcrumb();
 		grid.innerHTML = '<p>' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_Loading'))) ?> + '</p>';
 
-		fetch(ajaxUrl + '&vc_action=list_uploads&folder=' + encodeURIComponent(currentFolder))
+		fetch(ajaxUrl + '&vc_action=list_uploads&vcp_nonce=' + encodeURIComponent(nonce) + '&folder=' + encodeURIComponent(currentFolder))
 			.then(function(r){ return r.json(); })
 			.then(function(res){
 				folders = res.folders || [];
@@ -842,6 +844,7 @@ function vcp_thumb_url($filename) {
 		fd.append('vc_action', 'upload_image');
 		fd.append('image', file);
 		fd.append('folder', currentFolder);
+		fd.append('vcp_nonce', nonce);
 
 		uploadSt.textContent = <?= json_encode(strip_tags(i18n_r('VCardPro/lang_Uploading'))) ?>;
 		fetch(ajaxUrl, {method: 'POST', body: fd})

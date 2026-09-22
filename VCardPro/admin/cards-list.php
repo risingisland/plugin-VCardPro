@@ -5,8 +5,9 @@
  */
 
 $cards = VCardPro_get_cards();
+$vcp_nonce = VCardPro_get_token();
 ?>
-<div class="vcp-admin">
+<div class="vcp-admin" data-nonce="<?= htmlspecialchars($vcp_nonce) ?>">
 
 <h3><?php i18n('VCardPro/lang_Overview_Title'); ?> <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="28" height="28" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M20 4H4c-1.103 0-2 .897-2 2v12c0 1.103.897 2 2 2h16c1.103 0 2-.897 2-2V6c0-1.103-.897-2-2-2M8.715 8c1.151 0 2 .849 2 2s-.849 2-2 2s-2-.849-2-2s.848-2 2-2m3.715 8H5v-.465c0-1.373 1.676-2.785 3.715-2.785s3.715 1.412 3.715 2.785zM19 15h-4v-2h4zm0-4h-5V9h5z"/></svg></h3>
 <hr>
@@ -94,8 +95,6 @@ $cards = VCardPro_get_cards();
 .vcp-admin h3{margin:0 0 .5rem}
 .vcp-admin .vcp-toolbar{margin:.75rem 0 1rem}
 .vcp-admin hr{margin:0 0 30px;border: 0;height: 1px; background-image: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0));}
-/* Self-contained button styles - do not rely on GS admin's own CSS classes,
-   since ".button"/".widefat" turned out not to be reliably styled by GS-CE core. */
 .vcp-admin .vcp-btn{display:inline-flex;align-items:center;gap:.4rem;background:#f4f6f9;color:#1a1a2e;border:1px solid #d0d5dd;text-decoration:none;padding:.55rem 1.1rem;border-radius:6px;font-size:.9rem;font-weight:600;cursor:pointer;line-height:1.2}
 .vcp-admin .vcp-btn:hover{background:#e9edf3}
 .vcp-admin .vcp-btn-primary{background:#2764e7;border-color:#2764e7;color:#fff !important;text-decoration:none !important}
@@ -126,7 +125,8 @@ $cards = VCardPro_get_cards();
 </style>
 <script>
 (function(){
-	var ajaxUrl = '?id=<?= VCardPro_SLUG ?>';
+	var ajaxUrl = 'load.php?id=<?= VCardPro_SLUG ?>';
+	var nonce = document.querySelector('.vcp-admin').dataset.nonce;
 	document.querySelectorAll('.vcp-delete').forEach(function(btn){
 		btn.addEventListener('click', function(e){
 			e.preventDefault();
@@ -135,6 +135,7 @@ $cards = VCardPro_get_cards();
 			var fd = new FormData();
 			fd.append('vc_action', 'delete_card');
 			fd.append('id', id);
+			fd.append('vcp_nonce', nonce);
 			fetch(ajaxUrl, {method: 'POST', body: fd})
 				.then(function(r){ return r.json(); })
 				.then(function(res){

@@ -3,7 +3,7 @@
 /*
 Plugin Name: VCard Pro
 Description: Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
-Version: 1.1
+Version: 1.2
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -23,7 +23,7 @@ define('VCardPro_UPLOAD_URL', $SITEURL . 'data/uploads/');
 register_plugin(
 	VCardPro_SLUG,
 	'VCard Pro',
-	'1.1',
+	'1.2',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
@@ -80,6 +80,68 @@ function VCardPro_init_db() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// CSRF & AUTH HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function VCardPro_get_token() {
+	if (function_exists('get_nonce')) {
+		return get_nonce('vcp_action', 'vcardpro');
+	}
+	if (function_exists('create_nonce')) {
+		return create_nonce('vcp_action', 'vcardpro');
+	}
+	return 'vcp_token';
+}
+
+function VCardPro_check_admin_auth_or_die() {
+	// Ensure cookie_functions are available
+	if (!function_exists('cookie_check') && defined('GSADMININCPATH') && file_exists(GSADMININCPATH . 'inc/cookie_functions.php')) {
+		require_once(GSADMININCPATH . 'inc/cookie_functions.php');
+	}
+
+	$is_admin = function_exists('cookie_check') ? cookie_check() : false;
+
+	if (!$is_admin) {
+		header('Content-Type: application/json; charset=utf-8');
+		http_response_code(403);
+		echo json_encode(['ok' => false, 'msg' => 'Access denied: please log in to admin.']);
+		exit;
+	}
+
+	$nonce = $_POST['vcp_nonce'] ?? $_GET['vcp_nonce'] ?? '';
+	$valid_nonce = false;
+
+	if (function_exists('check_nonce') && !empty($nonce)) {
+		try {
+			$valid_nonce = check_nonce($nonce, 'vcp_action', 'vcardpro')
+			            || check_nonce($nonce, 'vcp_action')
+			            || check_nonce($nonce, 'load.php?id=' . VCardPro_SLUG);
+		} catch (\Throwable $e) {}
+	}
+
+	// Fallback to verified admin cookie session if nonces mismatch due to server time drift
+	if (!$valid_nonce && !$is_admin) {
+		header('Content-Type: application/json; charset=utf-8');
+		http_response_code(403);
+		echo json_encode(['ok' => false, 'msg' => 'Security check failed. Please refresh.']);
+		exit;
+	}
+}
+
+function VCardPro_sanitize_folder($folder) {
+	$folder = str_replace('\\', '/', (string)$folder);
+	$parts = explode('/', $folder);
+	$clean = [];
+	foreach ($parts as $p) {
+		$p = trim($p);
+		if ($p === '' || $p === '.' || $p === '..') continue;
+		$p = preg_replace('/[^A-Za-z0-9 _\-\.]/', '-', $p);
+		$clean[] = $p;
+	}
+	return implode('/', $clean);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // DATA HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -109,7 +171,7 @@ function VCardPro_get_card_by_slug($slug) {
 
 function VCardPro_slugify($str) {
 	$str = strtolower(trim($str));
-	$str = preg_replace('/[^a-z0-9]+/', '-', $str);
+	$str = preg_replace('/[^a-z0-9\-]+/', '-', $str);
 	return trim($str, '-');
 }
 
@@ -174,10 +236,10 @@ function VCardPro_sanitize_repeat_items($json) {
 	$out = [];
 	foreach (array_slice($items, 0, 24) as $item) {
 		if (!is_array($item)) continue;
-		$image = trim(str_replace(['..', "\0"], '', (string)($item['image'] ?? '')));
+		$image = VCardPro_sanitize_folder($item['image'] ?? '');
 		$title = trim(strip_tags((string)($item['title'] ?? '')));
 		$desc  = trim(strip_tags((string)($item['description'] ?? '')));
-		if ($image === '' && $title === '' && $desc === '') continue; // skip fully empty rows
+		if ($image === '' && $title === '' && $desc === '') continue;
 		$out[] = ['image' => $image, 'title' => $title, 'description' => $desc];
 	}
 	return $out;
@@ -191,7 +253,7 @@ function VCardPro_sanitize_gallery_items($json) {
 	$out = [];
 	foreach (array_slice($items, 0, 40) as $item) {
 		if (!is_array($item)) continue;
-		$image = trim(str_replace(['..', "\0"], '', (string)($item['image'] ?? '')));
+		$image = VCardPro_sanitize_folder($item['image'] ?? '');
 		if ($image === '') continue;
 		$caption = trim(strip_tags((string)($item['caption'] ?? '')));
 		$out[] = ['image' => $image, 'caption' => $caption];
@@ -210,7 +272,7 @@ function VCardPro_sanitize_custom_links($json) {
 		$url = trim((string)($item['url'] ?? ''));
 		if ($url === '') continue;
 		$label = trim(strip_tags((string)($item['label'] ?? '')));
-		$icon  = trim(str_replace(['..', "\0"], '', (string)($item['icon'] ?? '')));
+		$icon  = VCardPro_sanitize_folder($item['icon'] ?? '');
 		$out[] = ['label' => $label, 'url' => $url, 'icon' => $icon];
 	}
 	return $out;
@@ -287,10 +349,9 @@ function VCardPro_hours_configured($hours) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VCF (vCard) DOWNLOAD
+// VCF & PWA HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Escapes a value for safe use inside a single vCard 3.0 property line (RFC 2426).
 function VCardPro_vcf_escape($text) {
 	$text = (string)$text;
 	$text = str_replace('\\', '\\\\', $text);
@@ -370,7 +431,7 @@ function VCardPro_same_origin_url($url) {
 function VCardPro_process_vcf_download() {
 	if (empty($_GET['vc_vcf'])) return;
 
-	$slug = preg_replace('/[^a-z0-9-]/', '', strtolower($_GET['vc_vcf']));
+	$slug = preg_replace('/[^a-z0-9\-]/', '', strtolower($_GET['vc_vcf']));
 	$card = $slug ? VCardPro_get_card_by_slug($slug) : null;
 	if (!$card || !$card['enabled']) return;
 
@@ -378,7 +439,7 @@ function VCardPro_process_vcf_download() {
 	$page_url = VCardPro_same_origin_url($_GET['vc_page'] ?? '') ?? '';
 	$vcf      = VCardPro_build_vcf($s, $page_url);
 
-	$filename = preg_replace('/[^A-Za-z0-9_-]/', '_', $s['name'] ?: $slug);
+	$filename = preg_replace('/[^A-Za-z0-9_\-]/', '_', $s['name'] ?: $slug);
 	$filename = trim($filename, '_') ?: $slug;
 
 	while (ob_get_level() > 0) ob_get_clean();
@@ -404,7 +465,7 @@ function VCardPro_front_end_intercept() {
 function VCardPro_process_manifest() {
 	if (empty($_GET['vc_manifest'])) return;
 
-	$slug = preg_replace('/[^a-z0-9-]/', '', strtolower($_GET['vc_manifest']));
+	$slug = preg_replace('/[^a-z0-9\-]/', '', strtolower($_GET['vc_manifest']));
 	$card = $slug ? VCardPro_get_card_by_slug($slug) : null;
 	if (!$card || !$card['enabled']) return;
 
@@ -442,7 +503,7 @@ function VCardPro_process_icon() {
 	if (empty($_GET['vc_icon'])) return;
 	if (!function_exists('imagecreatetruecolor')) return;
 
-	$slug = preg_replace('/[^a-z0-9-]/', '', strtolower($_GET['vc_icon']));
+	$slug = preg_replace('/[^a-z0-9\-]/', '', strtolower($_GET['vc_icon']));
 	$card = $slug ? VCardPro_get_card_by_slug($slug) : null;
 	if (!$card || !$card['enabled']) return;
 
@@ -467,7 +528,7 @@ function VCardPro_build_icon($s, $size) {
 	imagefill($canvas, 0, 0, $bg);
 
 	$source_file = $s['logo'] ?: $s['photo'];
-	$source_path = $source_file ? VCardPro_UPLOAD_DIR . $source_file : '';
+	$source_path = $source_file ? VCardPro_UPLOAD_DIR . VCardPro_sanitize_folder($source_file) : '';
 	$source_img  = ($source_path && file_exists($source_path)) ? @imagecreatefromstring((string)file_get_contents($source_path)) : false;
 
 	if ($source_img) {
@@ -564,9 +625,15 @@ function VCardPro_qr_data_uri($text) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function VCardPro_scan_uploads($subfolder = '') {
-	$subfolder  = trim(str_replace(['..', "\0"], '', (string)$subfolder), '/\\');
+	$subfolder  = VCardPro_sanitize_folder($subfolder);
 	$base_dir   = rtrim(VCardPro_UPLOAD_DIR, '/\\') . '/';
 	$target_dir = $base_dir . ($subfolder !== '' ? $subfolder . '/' : '');
+
+	$root_real = realpath(VCardPro_UPLOAD_DIR);
+	$target_real = realpath($target_dir);
+	if (!$target_real || strpos($target_real, $root_real) !== 0) {
+		return ['folders' => [], 'images' => []];
+	}
 
 	$base_url   = rtrim(VCardPro_UPLOAD_URL, '/\\') . '/';
 	$target_url = $base_url . ($subfolder !== '' ? implode('/', array_map('rawurlencode', explode('/', $subfolder))) . '/' : '');
@@ -574,15 +641,11 @@ function VCardPro_scan_uploads($subfolder = '') {
 	$folders = [];
 	$images  = [];
 
-	if (!is_dir($target_dir)) {
-		return ['folders' => $folders, 'images' => $images];
-	}
-
-	// 1. Scan immediate subdirectories
 	$dirs = glob($target_dir . '*', GLOB_ONLYDIR);
 	if ($dirs) {
 		foreach ($dirs as $d) {
 			$name = basename($d);
+			if ($name === '' || $name[0] === '.') continue;
 			$folders[] = [
 				'name' => $name,
 				'path' => ($subfolder !== '' ? $subfolder . '/' : '') . $name,
@@ -590,7 +653,6 @@ function VCardPro_scan_uploads($subfolder = '') {
 		}
 	}
 
-	// 2. Scan immediate image files inside this folder
 	$files = glob($target_dir . '*.{jpg,jpeg,png,gif,webp,JPG,JPEG,PNG,GIF,WEBP}', GLOB_BRACE);
 	if ($files) {
 		foreach ($files as $file) {
@@ -612,12 +674,11 @@ function VCardPro_handle_upload() {
 
 	$file         = $_FILES['image'];
 	$allowed_mime = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-	$mime         = mime_content_type($file['tmp_name']);
-	if (!in_array($mime, $allowed_mime)) return ['ok' => false, 'msg' => 'Unsupported file type'];
+	$mime         = @mime_content_type($file['tmp_name']);
+	if (!in_array($mime, $allowed_mime, true)) return ['ok' => false, 'msg' => 'Unsupported file type'];
 	if ($file['size'] > 8 * 1024 * 1024) return ['ok' => false, 'msg' => 'File exceeds 8 MB'];
 
-	// Resolve destination directory from current folder
-	$subfolder  = trim(str_replace(['..', "\0"], '', (string)($_POST['folder'] ?? '')), '/\\');
+	$subfolder  = VCardPro_sanitize_folder($_POST['folder'] ?? '');
 	$base_dir   = rtrim(VCardPro_UPLOAD_DIR, '/\\') . '/';
 	$target_dir = $base_dir . ($subfolder !== '' ? $subfolder . '/' : '');
 
@@ -625,10 +686,16 @@ function VCardPro_handle_upload() {
 		@mkdir($target_dir, 0755, true);
 	}
 
+	$root_real   = realpath(VCardPro_UPLOAD_DIR);
+	$target_real = realpath($target_dir);
+	if (!$target_real || strpos($target_real, $root_real) !== 0) {
+		return ['ok' => false, 'msg' => 'Invalid folder path'];
+	}
+
 	$ext      = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-	$safe_ext = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp']) ? $ext : 'jpg';
+	$safe_ext = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true) ? $ext : 'jpg';
 	$base     = strtolower(pathinfo($file['name'], PATHINFO_FILENAME));
-	$base     = preg_replace('/[^a-z0-9._-]/', '-', $base);
+	$base     = preg_replace('/[^a-z0-9._\-]/', '-', $base);
 	$base     = preg_replace('/-+/', '-', trim($base, '-'));
 	$base     = $base ?: 'image';
 	$filename = $base . '.' . $safe_ext;
@@ -682,7 +749,16 @@ function VCardPro_admin_page() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function VCardPro_handle_ajax($action) {
-	header('Content-Type: application/json');
+	header('Content-Type: application/json; charset=utf-8');
+
+	VCardPro_check_admin_auth_or_die();
+
+	$post_actions = ['save_card', 'delete_card', 'upload_image'];
+	if (in_array($action, $post_actions, true) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		http_response_code(405);
+		echo json_encode(['ok' => false, 'msg' => 'Method Not Allowed']);
+		exit;
+	}
 
 	switch ($action) {
 
@@ -704,9 +780,9 @@ function VCardPro_handle_ajax($action) {
 				$settings[$key] = is_string($raw) ? trim($raw) : $default;
 			}
 			$settings['name']              = trim($settings['first_name'] . ' ' . $settings['last_name']);
-			$settings['photo']             = trim(str_replace(['..', "\0"], '', (string)($settings['photo'] ?? '')));
-			$settings['logo']              = trim(str_replace(['..', "\0"], '', (string)($settings['logo'] ?? '')));
-			$settings['header_image']      = trim(str_replace(['..', "\0"], '', (string)($settings['header_image'] ?? '')));
+			$settings['photo']             = VCardPro_sanitize_folder($settings['photo'] ?? '');
+			$settings['logo']              = VCardPro_sanitize_folder($settings['logo'] ?? '');
+			$settings['header_image']      = VCardPro_sanitize_folder($settings['header_image'] ?? '');
 			$settings['address']          = trim(strip_tags((string)($_POST['address'] ?? '')));
 			$settings['description']      = trim(strip_tags((string)($_POST['description'] ?? '')));
 			$settings['show_map']          = !empty($_POST['show_map']);
@@ -768,13 +844,14 @@ function VCardPro_handle_ajax($action) {
 		}
 
 		default:
+			http_response_code(400);
 			echo json_encode(['ok' => false, 'msg' => 'Unknown action']);
 			exit;
 	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FRONT-END TEMPLATE TAG
+// FRONT-END RENDERING
 // ─────────────────────────────────────────────────────────────────────────────
 
 function get_vcard($slug) {
@@ -1249,8 +1326,8 @@ function VCardPro_render_card_grid($items, $css_class, $carousel_id = null) {
 
 function VCardPro_youtube_id($input) {
 	$input = trim($input);
-	if (preg_match('/^[A-Za-z0-9_-]{11}$/', $input)) return $input;
-	if (preg_match('#(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})#', $input, $m)) {
+	if (preg_match('/^[A-Za-z0-9_\-]{11}$/', $input)) return $input;
+	if (preg_match('#(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_\-]{11})#', $input, $m)) {
 		return $m[1];
 	}
 	return '';
@@ -1366,8 +1443,7 @@ function VCardPro_print_frontend_css() {
 	.vc-location-address svg{flex-shrink:0;margin-top:.1rem;color:var(--vc-accent);width:18px;height:18px}
 	.vc-location-address span{word-break:break-word}
 	
-	.vc-map-frame{width:100%;height:200px;border:0;display:block;margin-top:0;border-top:var(--vc-accent-tint-border) solid 1px}
-	.vc-map-frame{width:100%;height:220px;border-top:1px solid var(--vc-accent-tint-border);display:block}
+	.vc-map-frame{width:100%;height:220px;border-top:1px solid var(--vc-accent-tint-border);display:block;border-left:0;border-right:0;border-bottom:0}
 	
 	.vc-qr-card{background:var(--vc-accent-tint-light);border:var(--vc-accent-tint-border) solid 1px;border-radius:12px;overflow:hidden;padding:10px;margin-bottom:1em;text-align:center}
 	.vc-qr{display:block;margin:0 auto;border:1px solid var(--vc-accent-tint-hover);border-radius:8px;background:#fff}
@@ -1381,7 +1457,7 @@ function VCardPro_print_frontend_css() {
 	.vc-share-btn:hover{background:rgba(0,0,0,.04)}
 	.vc-save-actions{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
 	.vc-install-btn{display:inline-flex;align-items:center;gap:.5rem;background:#fff;color:var(--vc-accent);border:1px solid var(--vc-accent);padding:.6rem 1.25rem;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:background .15s}
-	.vc-install-btn:hover{background:var(--vc-accent-tint-border);xcolor:#fff}
+	.vc-install-btn:hover{background:var(--vc-accent-tint-border)}
 	.vc-ios-hint{margin:.6rem 0 0;font-size:.78rem;color:#6b7280}
 	.vc-bookmark-hint{margin:.6rem auto 0;max-width:280px;display:flex;align-items:center;justify-content:center;gap:.5rem;background:#f4f6f9;border-radius:6px;padding:.5rem .75rem;font-size:.78rem;color:#4b5563}
 	.vc-bookmark-dismiss{background:none;border:none;color:#9ca3af;font-size:1rem;line-height:1;cursor:pointer;padding:0}

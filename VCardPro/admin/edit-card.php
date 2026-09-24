@@ -19,9 +19,21 @@ if ($first_name === '' && $last_name === '' && $s['name'] !== '') {
 	$last_name  = $parts[1] ?? '';
 }
 
-function vcp_thumb_url($filename) {
-	if (!$filename) return '';
-	return VCardPro_UPLOAD_URL . rawurlencode($filename);
+if (!function_exists('vcp_thumb_url')) {
+	function vcp_thumb_url($filename) {
+		if (!$filename) return '';
+		return VCardPro_thumb_url($filename, true);
+	}
+}
+
+if (!function_exists('vcp_add_thumbs')) {
+	function vcp_add_thumbs($items, $key) {
+		$items = is_array($items) ? array_values($items) : [];
+		foreach ($items as $i => $item) {
+			$items[$i]['thumb'] = !empty($item[$key]) ? vcp_thumb_url($item[$key]) : '';
+		}
+		return $items;
+	}
 }
 ?>
 <div class="vcp-admin" data-nonce="<?= htmlspecialchars($vcp_nonce) ?>">
@@ -439,8 +451,8 @@ function vcp_thumb_url($filename) {
 
 	// ── Repeatable Services / Products rows ───────────────────────────────────
 	var uploadBaseUrl   = <?= json_encode(VCardPro_UPLOAD_URL) ?>;
-	var initialServices = <?= json_encode($s['services']) ?>;
-	var initialProducts = <?= json_encode($s['products']) ?>;
+	var initialServices = <?= json_encode(vcp_add_thumbs($s['services'], 'image')) ?>;
+	var initialProducts = <?= json_encode(vcp_add_thumbs($s['products'], 'image')) ?>;
 
 	function escapeAttr(str) {
 		return String(str || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -448,13 +460,16 @@ function vcp_thumb_url($filename) {
 	function escapeHtml(str) {
 		return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 	}
+	function encodePath(path) {
+		return String(path || '').split('/').map(function(seg){ return encodeURIComponent(seg); }).join('/');
+	}
 
 	function makeRepeatRow(data) {
 		data = data || {image: '', title: '', description: ''};
 		var row = document.createElement('div');
 		row.className = 'vcp-card-item';
 		row.draggable = true;
-		var imgUrl = data.image ? (uploadBaseUrl + encodeURIComponent(data.image)) : '';
+		var imgUrl = data.thumb || (data.image ? (uploadBaseUrl + encodePath(data.image)) : '');
 		row.innerHTML =
 			'<div class="vcp-card-item-head">' +
 				'<span class="vcp-drag-handle" title="' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_DragToReorder'))) ?> + '">&#10021;</span>' +
@@ -483,14 +498,14 @@ function vcp_thumb_url($filename) {
 	hydrateRepeatList('vcp-products-rows', initialProducts);
 
 	// ── Gallery rows (image + caption, simpler than Services/Products) ────────
-	var initialGallery = <?= json_encode($s['gallery']) ?>;
+	var initialGallery = <?= json_encode(vcp_add_thumbs($s['gallery'], 'image')) ?>;
 
 	function makeGalleryRow(data) {
 		data = data || {image: '', caption: ''};
 		var row = document.createElement('div');
 		row.className = 'vcp-card-item vcp-gallery-card';
 		row.draggable = true;
-		var imgUrl = data.image ? (uploadBaseUrl + encodeURIComponent(data.image)) : '';
+		var imgUrl = data.thumb || (data.image ? (uploadBaseUrl + encodePath(data.image)) : '');
 		row.innerHTML =
 			'<div class="vcp-card-item-head">' +
 				'<span class="vcp-drag-handle" title="' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_DragToReorder'))) ?> + '">&#10021;</span>' +
@@ -530,14 +545,14 @@ function vcp_thumb_url($filename) {
 	}
 
 	// ── Custom Links rows (optional icon + label + url) ────────────────────────
-	var initialLinks = <?= json_encode($s['custom_links']) ?>;
+	var initialLinks = <?= json_encode(vcp_add_thumbs($s['custom_links'], 'icon')) ?>;
 
 	function makeLinkRow(data) {
 		data = data || {label: '', url: '', icon: ''};
 		var row = document.createElement('div');
 		row.className = 'vcp-card-item';
 		row.draggable = true;
-		var imgUrl = data.icon ? (uploadBaseUrl + encodeURIComponent(data.icon)) : '';
+		var imgUrl = data.thumb || (data.icon ? (uploadBaseUrl + encodePath(data.icon)) : '');
 		row.innerHTML =
 			'<div class="vcp-card-item-head">' +
 				'<span class="vcp-drag-handle" title="' + <?= json_encode(strip_tags(i18n_r('VCardPro/lang_DragToReorder'))) ?> + '">&#10021;</span>' +
@@ -800,7 +815,7 @@ function vcp_thumb_url($filename) {
 		var filteredImgs = filter ? images.filter(function(img){ return img.filename.toLowerCase().indexOf(filter) !== -1; }) : images;
 		filteredImgs.forEach(function(img){
 			out += '<div class="vcp-grid-img" data-filename="' + escapeAttr(img.filename) + '" title="' + escapeAttr(img.filename) + '">'
-				+ '<img src="' + img.url + '" loading="lazy">'
+				+ '<img src="' + (img.thumb || img.url) + '" loading="lazy">'
 				+ '</div>';
 		});
 
@@ -854,7 +869,7 @@ function vcp_thumb_url($filename) {
 				uploadIn.value = '';
 				if (res.ok) {
 					loadFolder(currentFolder);
-					applyImage(res.image.filename, res.image.url);
+					applyImage(res.image.filename, res.image.thumb || res.image.url);
 				} else {
 					uploadSt.textContent = res.msg || <?= json_encode(strip_tags(i18n_r('VCardPro/lang_SaveFailed'))) ?>;
 				}

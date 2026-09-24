@@ -3,7 +3,7 @@
 /*
 Plugin Name: VCard Pro
 Description: Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
-Version: 1.2
+Version: 1.3
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -17,13 +17,15 @@ define('VCardPro_PLUGIN_DIR', GSPLUGINPATH . VCardPro_SLUG . '/');
 define('VCardPro_PLUGIN_URL', $SITEURL . 'plugins/' . VCardPro_SLUG . '/');
 define('VCardPro_UPLOAD_DIR', GSDATAUPLOADPATH);
 define('VCardPro_UPLOAD_URL', $SITEURL . 'data/uploads/');
+define('VCardPro_THUMB_DIR',  GSTHUMBNAILPATH);
+define('VCardPro_THUMB_URL',  $SITEURL . 'data/thumbs/');
 
 // ─── Bootstrap ───────────────────────────────────────────────────────────────
 
 register_plugin(
 	VCardPro_SLUG,
 	'VCard Pro',
-	'1.2',
+	'1.3',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
@@ -139,6 +141,51 @@ function VCardPro_sanitize_folder($folder) {
 		$clean[] = $p;
 	}
 	return implode('/', $clean);
+}
+
+function VCardPro_encode_path($path) {
+	return implode('/', array_map('rawurlencode', explode('/', (string)$path)));
+}
+
+function VCardPro_image_url($rel) {
+	$rel = trim((string)$rel, '/');
+	return $rel === '' ? '' : VCardPro_UPLOAD_URL . VCardPro_encode_path($rel);
+}
+
+function VCardPro_generate_thumb($dir, $name) {
+	static $loaded = false;
+	if (!$loaded) {
+		$imgmanip = GSADMININCPATH . 'imagemanipulation.php';
+		if (!file_exists($imgmanip)) return false;
+		require_once($imgmanip);
+		$loaded = true;
+	}
+	if (!function_exists('genStdThumb')) return false;
+	try {
+		@genStdThumb($dir, $name);
+	} catch (\Throwable $e) {
+		return false;
+	}
+	return true;
+}
+
+function VCardPro_thumb_url($rel, $generate = false) {
+	$rel = trim((string)$rel, '/');
+	if ($rel === '' || strpos('/' . $rel . '/', '/../') !== false) return '';
+
+	$dir       = dirname($rel);
+	$dir       = ($dir === '.' || $dir === '') ? '' : $dir . '/';
+	$name      = basename($rel);
+	$thumb_rel = $dir . 'thumbnail.' . $name;
+
+	if (!file_exists(VCardPro_THUMB_DIR . $thumb_rel) && $generate && file_exists(VCardPro_UPLOAD_DIR . $rel)) {
+		VCardPro_generate_thumb($dir, $name);
+	}
+
+	if (file_exists(VCardPro_THUMB_DIR . $thumb_rel)) {
+		return VCardPro_THUMB_URL . VCardPro_encode_path($thumb_rel);
+	}
+	return VCardPro_image_url($rel);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -662,6 +709,7 @@ function VCardPro_scan_uploads($subfolder = '') {
 				'filename' => $rel_path,
 				'basename' => $filename,
 				'url'      => $target_url . rawurlencode($filename),
+				'thumb'    => VCardPro_thumb_url($rel_path, true),
 			];
 		}
 	}
@@ -711,12 +759,8 @@ function VCardPro_handle_upload() {
 		return ['ok' => false, 'msg' => 'Upload failed'];
 	}
 
-	// Generate the standard GS thumbnail
-	$imgmanip = GSADMININCPATH . 'imagemanipulation.php';
-	if (file_exists($imgmanip)) {
-		require_once($imgmanip);
-		if (function_exists('genStdThumb')) genStdThumb($subfolder, $filename);
-	}
+	// Generate the standard GS thumbnail.
+	VCardPro_generate_thumb($subfolder !== '' ? $subfolder . '/' : '', $filename);
 
 	$rel_filename = ($subfolder !== '' ? $subfolder . '/' : '') . $filename;
 	$url_path     = ($subfolder !== '' ? implode('/', array_map('rawurlencode', explode('/', $subfolder))) . '/' : '') . rawurlencode($filename);
@@ -725,6 +769,7 @@ function VCardPro_handle_upload() {
 		'filename' => $rel_filename,
 		'basename' => $filename,
 		'url'      => rtrim(VCardPro_UPLOAD_URL, '/\\') . '/' . $url_path,
+		'thumb'    => VCardPro_thumb_url($rel_filename),
 	]];
 }
 
@@ -1167,10 +1212,11 @@ function VCardPro_render_gallery($images, $card_id, $use_carousel = false) {
 	if ($use_carousel) {
 		$slides = [];
 		foreach ($images as $img) {
-			$thumb = VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['image'])));
+			$full  = VCardPro_image_url($img['image']);
+			$thumb = VCardPro_thumb_url($img['image']);
 			$cap   = htmlspecialchars($img['caption']);
 			$glb   = ' data-glightbox="' . ($cap !== '' ? 'title: ' . $cap : '') . '"';
-			$slides[] = '<a href="' . htmlspecialchars($thumb) . '"' . $glb . ' class="vc-gallery-item">'
+			$slides[] = '<a href="' . htmlspecialchars($full) . '"' . $glb . ' class="vc-gallery-item">'
 				. '<img src="' . htmlspecialchars($thumb) . '" alt="' . $cap . '" loading="lazy"></a>';
 		}
 		echo '<div id="' . htmlspecialchars($gid) . '">' . VCardPro_render_carousel($gid . '-carousel', $slides, 3) . '</div>';
@@ -1180,10 +1226,11 @@ function VCardPro_render_gallery($images, $card_id, $use_carousel = false) {
 	} else {
 		echo '<div class="vc-gallery" id="' . htmlspecialchars($gid) . '">';
 		foreach ($images as $img) {
-			$thumb = VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['image'])));
+			$full  = VCardPro_image_url($img['image']);
+			$thumb = VCardPro_thumb_url($img['image']);
 			$cap   = htmlspecialchars($img['caption']);
 			$glb   = ' data-glightbox="' . ($cap !== '' ? 'title: ' . $cap : '') . '"';
-			echo '<a href="' . htmlspecialchars($thumb) . '"' . $glb . ' class="vc-gallery-item">';
+			echo '<a href="' . htmlspecialchars($full) . '"' . $glb . ' class="vc-gallery-item">';
 			echo '<img src="' . htmlspecialchars($thumb) . '" alt="' . $cap . '" loading="lazy">';
 			echo '</a>';
 		}

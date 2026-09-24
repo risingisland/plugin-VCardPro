@@ -1442,9 +1442,9 @@ function VCardPro_print_frontend_css() {
 	.vc-card:has(.vc-header) .vc-identity{padding-top:0}
 	.vc-card:not(:has(.vc-header)) .vc-identity > .vc-photo,
 	.vc-card:not(:has(.vc-header)) .vc-identity > .vc-avatar-wrap{margin-top:1.25rem}
-	.vc-name{margin:.6rem 0 0;font-size:1.4rem;font-weight:700;color:#1a1a2e}
+	.vc-name{margin:.6rem 0 0;font-size:1.4rem;font-weight:600;color:#4C4C4C}
 	.vc-title{margin:.15rem 0 0;font-size:.9375rem;color:#4b5563}
-	.vc-company{margin:.1rem 0 0;font-size:.875rem;color:#6b7280}
+	.vc-company{margin:.1rem 0 0;font-size:1.3rem;font-weight:700;color:#1a1a2e}
 	.vc-socials{display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem;padding:0 1.25rem .9rem}
 	.vc-social{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#f4f6f9;color:var(--vc-accent);transition:background .15s,color .15s}
 	.vc-social:hover{background:var(--vc-accent);color:#fff}

@@ -29,11 +29,11 @@ register_plugin(
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
-	'theme',
+	'pages',
 	'VCardPro_admin_page'
 );
 
-add_action('theme-sidebar', 'createSideMenu', array(
+add_action('pages-sidebar', 'createSideMenu', array(
 	VCardPro_SLUG,
 	i18n_r('VCardPro/lang_Menu_Title') . ' <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="22" height="22" viewBox="0 0 28 28"><path d="M0 0h28v28H0z" fill="none"/><g fill="none"><rect x="2" y="6" width="24" height="17" rx="3" fill="url(#SVGvcpA)"/><circle cx="9" cy="14.5" r="3" fill="#fff" opacity=".9"/><path d="M4.5 20c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".9" fill="none"/><rect x="16" y="11" width="7" height="1.6" rx=".8" fill="#fff" opacity=".85"/><rect x="16" y="14.5" width="7" height="1.6" rx=".8" fill="#fff" opacity=".85"/><rect x="16" y="18" width="4.5" height="1.6" rx=".8" fill="#fff" opacity=".85"/><defs><linearGradient id="SVGvcpA" x1="2" x2="26" y1="6" y2="23" gradientUnits="userSpaceOnUse"><stop stop-color="#0094f0"/><stop offset="1" stop-color="#2764e7"/></linearGradient></defs></g></svg>',
 	'?id=' . VCardPro_SLUG

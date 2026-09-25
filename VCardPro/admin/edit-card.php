@@ -41,14 +41,16 @@ if (!function_exists('vcp_add_thumbs')) {
 <form id="vcp-form" class="vcp-form">
 
 	<div class="vcp-topbar">
-		<h3><?= $card_id ? strip_tags(i18n_r('VCardPro/lang_EditCard')) : strip_tags(i18n_r('VCardPro/lang_AddCard')) ?> <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="m13 18.9l6.1-6.1l2.1 2.1l-6.1 6.1H13zm8.4-7.6l1.3 1.3c.2.2.2.5 0 .7l-1 1l-2.1-2l1-1c.1-.1.2-.2.4-.2s.3.1.4.2M11 18H4v-6h13.1L22 7.1V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7zM4 6h16v2H4z"/></svg></h3>
+		<h3><?= $card_id ? strip_tags(i18n_r('VCardPro/lang_EditCard')) : strip_tags(i18n_r('VCardPro/lang_AddCard')) ?> <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="#2764e7" d="m13 18.9l6.1-6.1l2.1 2.1l-6.1 6.1H13zm8.4-7.6l1.3 1.3c.2.2.2.5 0 .7l-1 1l-2.1-2l1-1c.1-.1.2-.2.4-.2s.3.1.4.2M11 18H4v-6h13.1L22 7.1V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7zM4 6h16v2H4z"/></svg></h3>
 
 		<div class="vcp-actions">
 			<button type="submit" class="vcp-btn vcp-btn-primary"><?php i18n('VCardPro/lang_Save'); ?></button>
 			<a class="vcp-btn" href="?id=<?= VCardPro_SLUG ?>"><?php i18n('VCardPro/lang_BackToList'); ?></a>
 		</div>
 	</div>
-
+	
+	<hr>
+	
 	<input type="hidden" name="id" value="<?= (int)$card_id ?>">
 
 	<fieldset>
@@ -323,7 +325,7 @@ if (!function_exists('vcp_add_thumbs')) {
 <style>
 .vcp-admin{font-family:inherit}
 .vcp-admin .vcp-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem;position:sticky;top:0;background:#fff;padding:.5rem 0;z-index:10}
-.vcp-admin .vcp-topbar h3{margin:0}
+.vcp-admin .vcp-topbar h3{margin:0;font-family: "Segoe UI",Arial,sans-serif;font-style: normal;font-weight: 600;color:#2764e7}
 .vcp-admin hr{margin:0 0 30px;border: 0;height: 1px; background-image: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0));}
 
 .vcp-admin .vcp-btn{display:inline-flex;align-items:center;gap:.4rem;background:#f4f6f9;color:#1a1a2e;border:1px solid #d0d5dd;text-decoration:none !important;padding:.55rem 1.1rem;border-radius:6px;font-size:.9rem;font-weight:600;cursor:pointer;line-height:1.2}

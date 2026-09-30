@@ -3,7 +3,7 @@
 /*
 Plugin Name: VCard Pro
 Description: Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
-Version: 1.3
+Version: 1.4
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -25,7 +25,7 @@ define('VCardPro_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	VCardPro_SLUG,
 	'VCard Pro',
-	'1.3',
+	'1.4',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
@@ -325,10 +325,20 @@ function VCardPro_sanitize_custom_links($json) {
 	return $out;
 }
 
-// Validates a hex color string (#rrggbb), falling back to the brand-blue
+// Validates a hex color string (#rrggbb or #rgb), falling back to the brand-blue
 function VCardPro_sanitize_hex_color($color) {
 	$color = trim((string)$color);
-	return preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#2764e7';
+	if ($color === '') return '#2764e7';
+
+	if ($color[0] !== '#') {
+		$color = '#' . $color;
+	}
+
+	if (preg_match('/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $color, $m)) {
+		$color = '#' . $m[1] . $m[1] . $m[2] . $m[2] . $m[3] . $m[3];
+	}
+
+	return preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? strtolower($color) : '#2764e7';
 }
 
 // Mixes a hex color toward white by the given amount
@@ -798,7 +808,7 @@ function VCardPro_handle_ajax($action) {
 
 	VCardPro_check_admin_auth_or_die();
 
-	$post_actions = ['save_card', 'delete_card', 'upload_image'];
+	$post_actions = ['save_card', 'delete_card', 'duplicate_card', 'upload_image'];
 	if (in_array($action, $post_actions, true) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 		http_response_code(405);
 		echo json_encode(['ok' => false, 'msg' => 'Method Not Allowed']);
@@ -858,6 +868,44 @@ function VCardPro_handle_ajax($action) {
 				$stmt->execute();
 				echo json_encode(['ok' => true, 'id' => $db->lastInsertRowID(), 'slug' => $slug]);
 			}
+			exit;
+		}
+
+		case 'duplicate_card': {
+			$id = (int)($_POST['id'] ?? 0);
+			if (!$id) { echo json_encode(['ok' => false, 'msg' => 'Invalid ID']); exit; }
+
+			$card = VCardPro_get_card($id);
+			if (!$card) { echo json_encode(['ok' => false, 'msg' => 'Card not found']); exit; }
+
+			// Generate a unique slug: slug-copy, slug-copy-2, etc.
+			$base_slug = $card['slug'] . '-copy';
+			$new_slug  = $base_slug;
+			$i = 2;
+			while (VCardPro_get_card_by_slug($new_slug)) {
+				$new_slug = $base_slug . '-' . $i;
+				$i++;
+			}
+
+			// Add a copy suffix to name fields
+			$settings = json_decode($card['settings'], true) ?: [];
+			$suffix = function_exists('i18n_r') ? strip_tags(i18n_r('VCardPro/lang_Copy_Suffix')) : 'Copy';
+			if (!empty($settings['name'])) {
+				$settings['name'] .= ' (' . $suffix . ')';
+			}
+			if (!empty($settings['first_name'])) {
+				$settings['first_name'] .= ' (' . $suffix . ')';
+			}
+
+			$db   = VCardPro_db();
+			$stmt = $db->prepare("INSERT INTO vc_cards (slug, enabled, settings, created, updated) VALUES (:s, :e, :st, strftime('%s','now'), strftime('%s','now'))");
+			$stmt->bindValue(':s',  $new_slug, SQLITE3_TEXT);
+			$stmt->bindValue(':e',  0, SQLITE3_INTEGER); // Disabled by default for review
+			$stmt->bindValue(':st', json_encode($settings), SQLITE3_TEXT);
+			$stmt->execute();
+
+			$new_id = $db->lastInsertRowID();
+			echo json_encode(['ok' => true, 'id' => $new_id, 'slug' => $new_slug]);
 			exit;
 		}
 

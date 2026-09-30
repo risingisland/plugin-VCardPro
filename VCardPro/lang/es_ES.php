@@ -20,6 +20,8 @@ $i18n = [
 	"lang_Yes"					=> "Sí",
 	"lang_No"					=> "No",
 	"lang_Edit"					=> "Editar",
+	"lang_Duplicate"			=> "Duplicar",
+	"lang_Copy_Suffix"			=> "Copiar",
 	"lang_Delete"				=> "Eliminar",
 	"lang_ConfirmDelete"		=> "¿Eliminar esta tarjeta? Esta acción no se puede deshacer.",
 

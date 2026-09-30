@@ -20,6 +20,8 @@ $i18n = [
 	"lang_Yes"					=> "Yes",
 	"lang_No"					=> "No",
 	"lang_Edit"					=> "Edit",
+	"lang_Duplicate"			=> "Duplicate",
+	"lang_Copy_Suffix"			=> "Copy",
 	"lang_Delete"				=> "Delete",
 	"lang_ConfirmDelete"		=> "Delete this card? This cannot be undone.",
 

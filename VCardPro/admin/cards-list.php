@@ -40,6 +40,7 @@ $vcp_nonce = VCardPro_get_token();
 			<td><?= htmlspecialchars(date('Y-m-d H:i', (int)$card['updated'])) ?></td>
 			<td class="vcp-row-actions">
 				<a class="vcp-btn vcp-btn-sm vcp-btn-warning" href="?id=<?= VCardPro_SLUG ?>&amp;vc_view=edit&amp;vc_id=<?= (int)$card['id'] ?>"><?php i18n('VCardPro/lang_Edit'); ?></a>
+				<a href="#" class="vcp-btn vcp-btn-sm vcp-btn-info vcp-duplicate" data-id="<?= (int)$card['id'] ?>"><?php i18n('VCardPro/lang_Duplicate'); ?></a>
 				<a href="#" class="vcp-btn vcp-btn-sm vcp-btn-danger vcp-delete" data-id="<?= (int)$card['id'] ?>"><?php i18n('VCardPro/lang_Delete'); ?></a>
 			</td>
 		</tr>
@@ -102,6 +103,8 @@ $vcp_nonce = VCardPro_get_token();
 .vcp-admin .vcp-btn-sm{padding:.35rem .75rem;font-size:.8125rem;text-decoration:none !important}
 .vcp-admin .vcp-btn-warning{color:#fff !important;border-color:#FF9900;background:#FFAD33}
 .vcp-admin .vcp-btn-warning:hover{background:#FFC266}
+.vcp-admin .vcp-btn-info{color:#fff !important;border-color:#2764e7;background:#3b82f6}
+.vcp-admin .vcp-btn-info:hover{background:#2563eb}
 .vcp-admin .vcp-btn-danger{color:#fff !important;border-color:#FF0000;background:#FF3333}
 .vcp-admin .vcp-btn-danger:hover{background:#FF6666}
 .vcp-admin .vcp-row-actions{display:flex;gap:.5rem;white-space:nowrap}
@@ -127,6 +130,38 @@ $vcp_nonce = VCardPro_get_token();
 (function(){
 	var ajaxUrl = 'load.php?id=<?= VCardPro_SLUG ?>';
 	var nonce = document.querySelector('.vcp-admin').dataset.nonce;
+
+	document.querySelectorAll('.vcp-duplicate').forEach(function(btn){
+		btn.addEventListener('click', function(e){
+			e.preventDefault();
+			var id = btn.dataset.id;
+			btn.style.pointerEvents = 'none';
+			btn.style.opacity = '0.6';
+
+			var fd = new FormData();
+			fd.append('vc_action', 'duplicate_card');
+			fd.append('id', id);
+			fd.append('vcp_nonce', nonce);
+
+			fetch(ajaxUrl, {method: 'POST', body: fd})
+				.then(function(r){ return r.json(); })
+				.then(function(res){
+					if (res.ok) {
+						window.location = '?id=<?= VCardPro_SLUG ?>&vc_view=edit&vc_id=' + res.id;
+					} else {
+						alert(res.msg || 'Duplication failed.');
+						btn.style.pointerEvents = '';
+						btn.style.opacity = '';
+					}
+				})
+				.catch(function(){
+					alert('Duplication failed.');
+					btn.style.pointerEvents = '';
+					btn.style.opacity = '';
+				});
+		});
+	});
+
 	document.querySelectorAll('.vcp-delete').forEach(function(btn){
 		btn.addEventListener('click', function(e){
 			e.preventDefault();

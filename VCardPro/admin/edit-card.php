@@ -69,8 +69,8 @@ if (!function_exists('vcp_add_thumbs')) {
 			<label class="vcp-field vcp-color-field">
 				<span><?php i18n('VCardPro/lang_ThemeColor'); ?></span>
 				<span class="vcp-color-row">
-					<input type="color" name="theme_color" value="<?= htmlspecialchars($s['theme_color']) ?>">
-					<span class="vcp-color-value"><?= htmlspecialchars($s['theme_color']) ?></span>
+					<input type="color" id="vcp-theme-color-picker" value="<?= htmlspecialchars($s['theme_color']) ?>">
+					<input type="text" name="theme_color" id="vcp-theme-color-text" class="vcp-color-text-input" value="<?= htmlspecialchars($s['theme_color']) ?>" maxlength="7" placeholder="#2764e7">
 				</span>
 				<small><?php i18n('VCardPro/lang_ThemeColor_Help'); ?></small>
 			</label>
@@ -348,7 +348,7 @@ if (!function_exists('vcp_add_thumbs')) {
 .vcp-admin .vcp-inline{display:flex;align-items:center;gap:.4rem;font-weight:600}
 .vcp-admin .vcp-color-row{display:flex;align-items:center;gap:.6rem}
 .vcp-admin .vcp-color-row input[type=color]{width:44px;height:36px;padding:2px;border:1px solid #d0d5dd;border-radius:5px;cursor:pointer;background:#fff}
-.vcp-admin .vcp-color-value{font-size:.875rem;color:#4b5563;font-family:monospace}
+.vcp-admin .vcp-color-row input.vcp-color-text-input{width:105px !important;padding:.45rem .6rem;border:1px solid #d0d5dd;border-radius:5px;font-family:monospace;font-size:.875rem;text-transform:lowercase;background:#fff;color:#1a1a2e}
 .vcp-admin .vcp-carousel-toggle{margin:.85rem 0 1.5rem}
 .vcp-admin .vcp-note{color:#6b7280;font-size:.8125rem;margin:.75rem 0}
 .vcp-admin .vcp-picker{display:flex;align-items:center;gap:.85rem;margin-bottom:1rem}
@@ -443,11 +443,36 @@ if (!function_exists('vcp_add_thumbs')) {
 		toggleHeaderOpts();
 	}
 
-	var colorInput = document.querySelector('input[name=theme_color]');
-	if (colorInput) {
-		var colorValueEl = colorInput.parentNode.querySelector('.vcp-color-value');
-		colorInput.addEventListener('input', function(){
-			if (colorValueEl) colorValueEl.textContent = colorInput.value;
+	var colorPicker = document.getElementById('vcp-theme-color-picker');
+	var colorText   = document.getElementById('vcp-theme-color-text');
+
+	if (colorPicker && colorText) {
+		colorPicker.addEventListener('input', function() {
+			colorText.value = colorPicker.value;
+		});
+
+		colorText.addEventListener('input', function() {
+			var val = colorText.value.trim();
+			if (val && val[0] !== '#') {
+				val = '#' + val;
+			}
+			if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+				colorPicker.value = val;
+			}
+		});
+
+		colorText.addEventListener('blur', function() {
+			var val = colorText.value.trim();
+			if (val && val[0] !== '#') {
+				val = '#' + val;
+			}
+			if (/^#([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])$/.test(val)) {
+				val = '#' + val[1] + val[1] + val[2] + val[2] + val[3] + val[3];
+			}
+			if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+				colorText.value = val.toLowerCase();
+				colorPicker.value = val;
+			}
 		});
 	}
 

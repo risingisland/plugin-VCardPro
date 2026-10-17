@@ -3,7 +3,7 @@
 /*
 Plugin Name: VCard Pro
 Description: Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).
-Version: 1.4
+Version: 1.5
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -25,7 +25,7 @@ define('VCardPro_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	VCardPro_SLUG,
 	'VCard Pro',
-	'1.4',
+	'1.5',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Digital business cards - Add to contacts (VCF), scan QR code, install as "Chrome App" (PWA).',
@@ -96,7 +96,6 @@ function VCardPro_get_token() {
 }
 
 function VCardPro_check_admin_auth_or_die() {
-	// Ensure cookie_functions are available
 	if (!function_exists('cookie_check') && defined('GSADMININCPATH') && file_exists(GSADMININCPATH . 'inc/cookie_functions.php')) {
 		require_once(GSADMININCPATH . 'inc/cookie_functions.php');
 	}
@@ -121,7 +120,6 @@ function VCardPro_check_admin_auth_or_die() {
 		} catch (\Throwable $e) {}
 	}
 
-	// Fallback to verified admin cookie session if nonces mismatch due to server time drift
 	if (!$valid_nonce && !$is_admin) {
 		header('Content-Type: application/json; charset=utf-8');
 		http_response_code(403);
@@ -222,46 +220,49 @@ function VCardPro_slugify($str) {
 	return trim($str, '-');
 }
 
-// Default card's settings
+// Default card settings
 function VCardPro_default_settings() {
 	return [
-		'name'            => '',
-		'first_name'      => '',
-		'last_name'       => '',
-		'slogan'          => '',
-		'title'           => '',
-		'company'         => '',
-		'description'     => '',
-		'photo'           => '',
-		'logo'            => '',  // used as the PWA app icon (priority over photo) and shown as a badge on the photo, or as the main avatar if there's no photo
-		'header_type'     => 'none',   // none | image | youtube
-		'header_image'    => '',
-		'header_youtube'  => '',
-		'email'           => '',
-		'phone'           => '',
-		'mobile'          => '',
-		'whatsapp'        => '',
-		'address'         => '',
-		'social_web'      => '',
-		'social_fb'       => '',
-		'social_insta'    => '',
-		'social_linkedin' => '',
-		'social_youtube'  => '',
-		'social_x'        => '',
-		'show_map'        => false,
-		'theme_color'     => '#2764e7',
-		'services_carousel' => false,
-		'products_carousel' => false,
-		'gallery_carousel'  => false,
-		'services'        => [],  // array of {image,title,description}
-		'products'        => [],  // array of {image,title,description}
-		'gallery'         => [],  // array of {image,caption}
-		'custom_links'    => [],  // array of {label,url,icon} - icon is optional
-		'hours'           => VCardPro_default_hours_shape(),
+		'name'                => '',
+		'first_name'          => '',
+		'last_name'           => '',
+		'slogan'              => '',
+		'title'               => '',
+		'company'             => '',
+		'description'         => '',
+		'photo'               => '',
+		'logo'                => '',
+		'header_type'         => 'none',
+		'header_image'        => '',
+		'header_youtube'      => '',
+		'email'               => '',
+		'phone'               => '',
+		'mobile'              => '',
+		'whatsapp'            => '',
+		'address'             => '',
+		'social_web'          => '',
+		'social_fb'           => '',
+		'social_insta'        => '',
+		'social_linkedin'     => '',
+		'social_youtube'      => '',
+		'social_x'            => '',
+		'show_map'            => false,
+		'theme_color'         => '#2764e7',
+		'services_carousel'   => false,
+		'products_carousel'   => false,
+		'gallery_carousel'    => false,
+		'services'            => [],
+		'products'            => [],
+		'gallery'             => [],
+		'custom_links_title'  => '',
+		'custom_links'        => [],
+		'additional_title'    => '',
+		'additional_info'     => '',
+		'section_order'       => ['custom_links', 'services', 'products', 'gallery', 'additional_info'],
+		'hours'               => VCardPro_default_hours_shape(),
 	];
 }
 
-// Mon-Sun business hours
 function VCardPro_default_hours_shape() {
 	$day = ['closed' => false, 'ranges' => [['open' => '', 'close' => ''], ['open' => '', 'close' => '']]];
 	return ['mon' => $day, 'tue' => $day, 'wed' => $day, 'thu' => $day, 'fri' => $day, 'sat' => $day, 'sun' => $day];
@@ -275,7 +276,6 @@ function VCardPro_hours_days() {
 	];
 }
 
-// Sanitize a JSON-encoded array of {image,title,description}
 function VCardPro_sanitize_repeat_items($json) {
 	$items = json_decode((string)$json, true);
 	if (!is_array($items)) return [];
@@ -292,7 +292,6 @@ function VCardPro_sanitize_repeat_items($json) {
 	return $out;
 }
 
-// Sanitize a JSON-encoded array of {image,caption} gallery items.
 function VCardPro_sanitize_gallery_items($json) {
 	$items = json_decode((string)$json, true);
 	if (!is_array($items)) return [];
@@ -308,7 +307,6 @@ function VCardPro_sanitize_gallery_items($json) {
 	return $out;
 }
 
-// Sanitize a JSON-encoded array of {label,url,icon} custom link items.
 function VCardPro_sanitize_custom_links($json) {
 	$items = json_decode((string)$json, true);
 	if (!is_array($items)) return [];
@@ -325,23 +323,43 @@ function VCardPro_sanitize_custom_links($json) {
 	return $out;
 }
 
-// Validates a hex color string (#rrggbb or #rgb), falling back to the brand-blue
+function VCardPro_sanitize_section_order($raw) {
+	$valid = ['custom_links', 'services', 'products', 'gallery', 'additional_info'];
+	if (is_string($raw)) {
+		$raw = json_decode($raw, true);
+	}
+	if (!is_array($raw)) return $valid;
+
+	$clean = [];
+	foreach ($raw as $sec) {
+		if (in_array($sec, $valid, true) && !in_array($sec, $clean, true)) {
+			$clean[] = $sec;
+		}
+	}
+	foreach ($valid as $sec) {
+		if (!in_array($sec, $clean, true)) {
+			$clean[] = $sec;
+		}
+	}
+	return $clean;
+}
+
+// Allowed tags for Autumn-Note HTML sanitized content
+function VCardPro_sanitize_html($html) {
+	$allowed = '<p><br><b><strong><i><em><u><s><a><ul><ol><li><h1><h2><h3><h4><h5><h6><blockquote><hr><span><div>';
+	return trim(strip_tags((string)$html, $allowed));
+}
+
 function VCardPro_sanitize_hex_color($color) {
 	$color = trim((string)$color);
 	if ($color === '') return '#2764e7';
-
-	if ($color[0] !== '#') {
-		$color = '#' . $color;
-	}
-
+	if ($color[0] !== '#') $color = '#' . $color;
 	if (preg_match('/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $color, $m)) {
 		$color = '#' . $m[1] . $m[1] . $m[2] . $m[2] . $m[3] . $m[3];
 	}
-
 	return preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? strtolower($color) : '#2764e7';
 }
 
-// Mixes a hex color toward white by the given amount
 function VCardPro_tint_hex_color($hex, $amount) {
 	$hex = ltrim(VCardPro_sanitize_hex_color($hex), '#');
 	$r = hexdec(substr($hex, 0, 2));
@@ -353,7 +371,6 @@ function VCardPro_tint_hex_color($hex, $amount) {
 	return sprintf('#%02x%02x%02x', $mix($r), $mix($g), $mix($b));
 }
 
-// Sanitize the posted hours[] nested array into the canonical 7-day, 2-range shape
 function VCardPro_sanitize_hours($raw) {
 	$raw = is_array($raw) ? $raw : [];
 	$out = [];
@@ -372,7 +389,6 @@ function VCardPro_sanitize_hours($raw) {
 	return $out;
 }
 
-// Returns the 3-letter day key
 function VCardPro_hours_today_key() {
 	global $TIMEZONE;
 	if (!empty($TIMEZONE) && function_exists('date_default_timezone_set')) {
@@ -382,7 +398,6 @@ function VCardPro_hours_today_key() {
 	return $map[(int)date('N')];
 }
 
-// Whether the business is open right now
 function VCardPro_is_open_now($hours) {
 	$today = VCardPro_hours_today_key();
 	$day   = $hours[$today] ?? null;
@@ -394,7 +409,6 @@ function VCardPro_is_open_now($hours) {
 	return false;
 }
 
-// True once at least one day has been explicitly configured
 function VCardPro_hours_configured($hours) {
 	foreach ((array)$hours as $day) {
 		if (!empty($day['closed'])) return true;
@@ -418,7 +432,6 @@ function VCardPro_vcf_escape($text) {
 	return $text;
 }
 
-// Builds a vCard 3.0 text payload from a card's settings array.
 function VCardPro_build_vcf($s, $page_url = '') {
 	if (!empty($s['first_name']) || !empty($s['last_name'])) {
 		$family = $s['last_name'];
@@ -453,19 +466,20 @@ function VCardPro_build_vcf($s, $page_url = '') {
 		$addr = str_replace(["\r\n", "\n"], ', ', $s['address']);
 		$lines[] = 'ADR;TYPE=WORK:;;' . VCardPro_vcf_escape($addr) . ';;;;';
 	}
-	if (!empty($s['description'])) $lines[] = 'NOTE:' . VCardPro_vcf_escape($s['description']);
+	if (!empty($s['description'])) {
+		$plain_desc = trim(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $s['description'])));
+		$lines[] = 'NOTE:' . VCardPro_vcf_escape($plain_desc);
+	}
 	$lines[] = 'END:VCARD';
 
 	return implode("\r\n", $lines) . "\r\n";
 }
 
-// Builds a link to one of VCardPro's special front-end endpoints
 function VCardPro_page_link($params) {
 	global $SITEURL;
 	return rtrim($SITEURL, '/') . '/index.php?' . http_build_query($params);
 }
 
-// Absolute URL of the current front-end page
 function VCardPro_current_page_url() {
 	global $SITEURL;
 	$path   = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -474,7 +488,6 @@ function VCardPro_current_page_url() {
 	return $host ? ($scheme . $host . $path) : $SITEURL;
 }
 
-// Validates that $url is on the same host as $SITEURL
 function VCardPro_same_origin_url($url) {
 	$url = (string)$url;
 	if ($url === '') return null;
@@ -484,7 +497,6 @@ function VCardPro_same_origin_url($url) {
 	return ($site_host && $url_host === $site_host) ? $url : null;
 }
 
-// Fires on every front-end page load (hooked to index-pretemplate).
 function VCardPro_process_vcf_download() {
 	if (empty($_GET['vc_vcf'])) return;
 
@@ -509,7 +521,7 @@ function VCardPro_process_vcf_download() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PWA  (Install as App: manifest, icon, service worker)
+// PWA
 // ─────────────────────────────────────────────────────────────────────────────
 
 function VCardPro_front_end_intercept() {
@@ -769,7 +781,6 @@ function VCardPro_handle_upload() {
 		return ['ok' => false, 'msg' => 'Upload failed'];
 	}
 
-	// Generate the standard GS thumbnail.
 	VCardPro_generate_thumb($subfolder !== '' ? $subfolder . '/' : '', $filename);
 
 	$rel_filename = ($subfolder !== '' ? $subfolder . '/' : '') . $filename;
@@ -830,26 +841,30 @@ function VCardPro_handle_ajax($action) {
 			$defaults = VCardPro_default_settings();
 			$settings = [];
 			foreach ($defaults as $key => $default) {
-				if (in_array($key, ['name', 'services', 'products', 'gallery', 'hours', 'description', 'show_map', 'custom_links', 'theme_color', 'services_carousel', 'products_carousel', 'gallery_carousel'], true)) continue;
+				if (in_array($key, ['name', 'services', 'products', 'gallery', 'hours', 'description', 'show_map', 'custom_links', 'custom_links_title', 'additional_title', 'additional_info', 'section_order', 'theme_color', 'services_carousel', 'products_carousel', 'gallery_carousel'], true)) continue;
 				$raw = $_POST[$key] ?? $default;
 				$settings[$key] = is_string($raw) ? trim($raw) : $default;
 			}
-			$settings['name']              = trim($settings['first_name'] . ' ' . $settings['last_name']);
-			$settings['photo']             = VCardPro_sanitize_folder($settings['photo'] ?? '');
-			$settings['logo']              = VCardPro_sanitize_folder($settings['logo'] ?? '');
-			$settings['header_image']      = VCardPro_sanitize_folder($settings['header_image'] ?? '');
-			$settings['address']          = trim(strip_tags((string)($_POST['address'] ?? '')));
-			$settings['description']      = trim(strip_tags((string)($_POST['description'] ?? '')));
-			$settings['show_map']          = !empty($_POST['show_map']);
-			$settings['theme_color']       = VCardPro_sanitize_hex_color($_POST['theme_color'] ?? '');
-			$settings['services_carousel'] = !empty($_POST['services_carousel']);
-			$settings['products_carousel'] = !empty($_POST['products_carousel']);
-			$settings['gallery_carousel']  = !empty($_POST['gallery_carousel']);
-			$settings['services']         = VCardPro_sanitize_repeat_items($_POST['services_json'] ?? '[]');
-			$settings['products']         = VCardPro_sanitize_repeat_items($_POST['products_json'] ?? '[]');
-			$settings['gallery']          = VCardPro_sanitize_gallery_items($_POST['gallery_json'] ?? '[]');
-			$settings['custom_links']     = VCardPro_sanitize_custom_links($_POST['custom_links_json'] ?? '[]');
-			$settings['hours']            = VCardPro_sanitize_hours($_POST['hours'] ?? []);
+			$settings['name']               = trim($settings['first_name'] . ' ' . $settings['last_name']);
+			$settings['photo']              = VCardPro_sanitize_folder($settings['photo'] ?? '');
+			$settings['logo']               = VCardPro_sanitize_folder($settings['logo'] ?? '');
+			$settings['header_image']       = VCardPro_sanitize_folder($settings['header_image'] ?? '');
+			$settings['address']            = trim(strip_tags((string)($_POST['address'] ?? '')));
+			$settings['description']        = VCardPro_sanitize_html($_POST['description'] ?? '');
+			$settings['custom_links_title'] = trim(strip_tags((string)($_POST['custom_links_title'] ?? '')));
+			$settings['additional_title']   = trim(strip_tags((string)($_POST['additional_title'] ?? '')));
+			$settings['additional_info']    = VCardPro_sanitize_html($_POST['additional_info'] ?? '');
+			$settings['section_order']      = VCardPro_sanitize_section_order($_POST['section_order'] ?? []);
+			$settings['show_map']           = !empty($_POST['show_map']);
+			$settings['theme_color']        = VCardPro_sanitize_hex_color($_POST['theme_color'] ?? '');
+			$settings['services_carousel']  = !empty($_POST['services_carousel']);
+			$settings['products_carousel']  = !empty($_POST['products_carousel']);
+			$settings['gallery_carousel']   = !empty($_POST['gallery_carousel']);
+			$settings['services']          = VCardPro_sanitize_repeat_items($_POST['services_json'] ?? '[]');
+			$settings['products']          = VCardPro_sanitize_repeat_items($_POST['products_json'] ?? '[]');
+			$settings['gallery']           = VCardPro_sanitize_gallery_items($_POST['gallery_json'] ?? '[]');
+			$settings['custom_links']      = VCardPro_sanitize_custom_links($_POST['custom_links_json'] ?? '[]');
+			$settings['hours']             = VCardPro_sanitize_hours($_POST['hours'] ?? []);
 
 			$db = VCardPro_db();
 			if ($id) {
@@ -878,7 +893,6 @@ function VCardPro_handle_ajax($action) {
 			$card = VCardPro_get_card($id);
 			if (!$card) { echo json_encode(['ok' => false, 'msg' => 'Card not found']); exit; }
 
-			// Generate a unique slug: slug-copy, slug-copy-2, etc.
 			$base_slug = $card['slug'] . '-copy';
 			$new_slug  = $base_slug;
 			$i = 2;
@@ -887,7 +901,6 @@ function VCardPro_handle_ajax($action) {
 				$i++;
 			}
 
-			// Add a copy suffix to name fields
 			$settings = json_decode($card['settings'], true) ?: [];
 			$suffix = function_exists('i18n_r') ? strip_tags(i18n_r('VCardPro/lang_Copy_Suffix')) : 'Copy';
 			if (!empty($settings['name'])) {
@@ -900,7 +913,7 @@ function VCardPro_handle_ajax($action) {
 			$db   = VCardPro_db();
 			$stmt = $db->prepare("INSERT INTO vc_cards (slug, enabled, settings, created, updated) VALUES (:s, :e, :st, strftime('%s','now'), strftime('%s','now'))");
 			$stmt->bindValue(':s',  $new_slug, SQLITE3_TEXT);
-			$stmt->bindValue(':e',  0, SQLITE3_INTEGER); // Disabled by default for review
+			$stmt->bindValue(':e',  0, SQLITE3_INTEGER);
 			$stmt->bindValue(':st', json_encode($settings), SQLITE3_TEXT);
 			$stmt->execute();
 
@@ -954,7 +967,6 @@ function get_vcard($slug) {
 	$s = array_merge(VCardPro_default_settings(), json_decode($card['settings'], true) ?: []);
 
 	VCardPro_register_service_worker();
-
 	VCardPro_print_frontend_css();
 
 	echo '<div class="vc-card" style="--vc-accent:' . htmlspecialchars(VCardPro_sanitize_hex_color($s['theme_color']))
@@ -1006,49 +1018,73 @@ function get_vcard($slug) {
 		echo '</div>';
 	}
 
-	// About / Description
+	// About / Description (Rich Text support)
 	if (!empty($s['description'])) {
 		echo '<div class="vc-section vc-about"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_About') . '</h3></div>';
-		echo '<p class="vc-about-text">' . nl2br(htmlspecialchars($s['description'])) . '</p>';
+		echo '<div class="vc-about-text vc-rich-content">' . $s['description'] . '</div>';
 		echo '</div>';
 	}
 
-	// Custom Links
-	if (!empty($s['custom_links'])) {
-		echo '<div class="vc-links"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_Section_CustomLinks_Info') . '</h3></div><div class="vc-links-grid">';
-		foreach ($s['custom_links'] as $link) {
-			$icon_url = !empty($link['icon']) ? (VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $link['icon'])))) : '';
-			$icon = $icon_url
-				? '<img class="vc-link-icon" src="' . htmlspecialchars($icon_url) . '" alt="">'
-				: VCardPro_icon('link');
-			$label = $link['label'] !== '' ? $link['label'] : $link['url'];
-			echo '<a class="vc-link-row" href="' . htmlspecialchars($link['url']) . '" target="_blank" rel="noopener">'
-				. '<span class="vc-row-icon">' . $icon . '</span>'
-				. '<span class="vc-row-text">' . htmlspecialchars($label) . '</span>'
-				. '</a>';
+	// ── Render Sortable Sections ──────────────────────────────────────────────
+	$section_order = VCardPro_sanitize_section_order($s['section_order'] ?? []);
+	foreach ($section_order as $section_key) {
+		switch ($section_key) {
+			case 'custom_links':
+				if (!empty($s['custom_links'])) {
+					$custom_title = !empty(trim($s['custom_links_title']))
+						? htmlspecialchars($s['custom_links_title'])
+						: i18n_r('VCardPro/lang_Section_CustomLinks_Info');
+					echo '<div class="vc-links"><div class="vc-position-relative"><h3 class="vc-section-title">' . $custom_title . '</h3></div><div class="vc-links-grid">';
+					foreach ($s['custom_links'] as $link) {
+						$icon_url = !empty($link['icon']) ? (VCardPro_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $link['icon'])))) : '';
+						$icon = $icon_url
+							? '<img class="vc-link-icon" src="' . htmlspecialchars($icon_url) . '" alt="">'
+							: VCardPro_icon('link');
+						$label = $link['label'] !== '' ? $link['label'] : $link['url'];
+						echo '<a class="vc-link-row" href="' . htmlspecialchars($link['url']) . '" target="_blank" rel="noopener">'
+							. '<span class="vc-row-icon">' . $icon . '</span>'
+							. '<span class="vc-row-text">' . htmlspecialchars($label) . '</span>'
+							. '</a>';
+					}
+					echo '</div></div>';
+				}
+				break;
+
+			case 'services':
+				if (!empty($s['services'])) {
+					echo '<div class="vc-section"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_OurServices') . '</h3></div>';
+					$svc_carousel_id = !empty($s['services_carousel']) ? ('vc-' . (int)$card['id'] . '-services-carousel') : null;
+					echo VCardPro_render_card_grid($s['services'], 'vc-services', $svc_carousel_id);
+					echo '</div>';
+				}
+				break;
+
+			case 'products':
+				if (!empty($s['products'])) {
+					echo '<div class="vc-section"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_OurProducts') . '</h3></div>';
+					$prod_carousel_id = !empty($s['products_carousel']) ? ('vc-' . (int)$card['id'] . '-products-carousel') : null;
+					echo VCardPro_render_card_grid($s['products'], 'vc-products', $prod_carousel_id);
+					echo '</div>';
+				}
+				break;
+
+			case 'gallery':
+				if (!empty($s['gallery'])) {
+					VCardPro_render_gallery($s['gallery'], (int)$card['id'], !empty($s['gallery_carousel']));
+				}
+				break;
+
+			case 'additional_info':
+				if (!empty($s['additional_info']) || !empty($s['additional_title'])) {
+					$add_title = !empty(trim($s['additional_title']))
+						? htmlspecialchars($s['additional_title'])
+						: i18n_r('VCardPro/lang_Section_AdditionalInfo');
+					echo '<div class="vc-section vc-additional-info"><div class="vc-position-relative"><h3 class="vc-section-title">' . $add_title . '</h3></div>';
+					echo '<div class="vc-about-text vc-rich-content">' . $s['additional_info'] . '</div>';
+					echo '</div>';
+				}
+				break;
 		}
-		echo '</div></div>';
-	}
-
-	// Services
-	if (!empty($s['services'])) {
-		echo '<div class="vc-section"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_OurServices') . '</h3></div>';
-		$svc_carousel_id = !empty($s['services_carousel']) ? ('vc-' . (int)$card['id'] . '-services-carousel') : null;
-		echo VCardPro_render_card_grid($s['services'], 'vc-services', $svc_carousel_id);
-		echo '</div>';
-	}
-
-	// Gallery
-	if (!empty($s['gallery'])) {
-		VCardPro_render_gallery($s['gallery'], (int)$card['id'], !empty($s['gallery_carousel']));
-	}
-
-	// Products
-	if (!empty($s['products'])) {
-		echo '<div class="vc-section"><div class="vc-position-relative"><h3 class="vc-section-title">' . i18n_r('VCardPro/lang_OurProducts') . '</h3></div>';
-		$prod_carousel_id = !empty($s['products_carousel']) ? ('vc-' . (int)$card['id'] . '-products-carousel') : null;
-		echo VCardPro_render_card_grid($s['products'], 'vc-products', $prod_carousel_id);
-		echo '</div>';
 	}
 
 	// Contact
@@ -1532,6 +1568,10 @@ function VCardPro_print_frontend_css() {
 	.vc-hours-table tr.vc-today td{color:var(--vc-accent);font-weight:700}
 	.vc-slogan{margin:.3rem 0 0;font-size:.85rem;font-style:italic;color:var(--vc-accent)}
 	.vc-about-text{margin:0;font-size:.9rem;color:#4b5563;line-height:1.55;white-space:normal;text-align: justify;}
+	.vc-rich-content p{margin:0 0 .75rem}
+	.vc-rich-content p:last-child{margin-bottom:0}
+	.vc-rich-content ul,.vc-rich-content ol{margin:.5rem 0;padding-left:1.5rem}
+	.vc-rich-content blockquote{margin:.75rem 0;padding-left:.75rem;border-left:3px solid var(--vc-accent);color:#6b7280;font-style:italic}
 	
 	.vc-location-card{background:var(--vc-accent-tint-light);border:var(--vc-accent-tint-border) solid 1px;border-radius:12px;overflow:hidden;padding:0}
 	.vc-location-address{display:flex;align-items:flex-start;gap:.75rem;padding:1rem 1.25rem;font-size:.875rem;font-weight:600;color:#000;line-height:1.5}

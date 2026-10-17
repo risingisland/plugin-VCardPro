@@ -159,5 +159,17 @@ $i18n = [
 	"lang_HelpTag1"				=> "get_vcard_head('slug') goes inside &lt;head&gt;&lt;/head&gt; - enables the manifest, icon, and Install as App button.",
 	"lang_HelpTag2"				=> "get_vcard('slug') goes in the page body - renders the card itself.",
 	"lang_HelpTag3"				=> "Call get_footer() somewhere near the end of the body, as usual - it's needed for the gallery lightbox and service worker.",
+	
+	"lang_CustomLinks_Title"             => "Section Title (Front-end)",
+	"lang_CustomLinks_Title_Help"        => "Leave empty to default to \"More Info\".",
+
+	"lang_Section_AdditionalInfo"        => "Additional Information",
+	"lang_AdditionalTitle"               => "Section Title",
+	"lang_AdditionalTitle_Placeholder"   => "e.g. Terms & Conditions, Accreditations...",
+	"lang_AdditionalContent"             => "Content",
+	"lang_AdditionalContent_Placeholder" => "Add any extra details, policies, or notes here...",
+
+	"lang_SortableSections_Title"        => "Sortable Sections Order",
+	"lang_SortableSections_Help"         => "Drag sections using the ✢ icon or use the ↑ and ↓ buttons to arrange the front-end layout order.",
 
 ];

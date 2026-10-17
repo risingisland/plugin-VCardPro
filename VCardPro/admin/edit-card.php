@@ -2,7 +2,6 @@
 /**
  * VCard Pro - Add/Edit Card
  * Included by VCardPro_admin_page() when vc_view=edit
- * Expects $card (array|null) set by the caller
  */
 
 $s = array_merge(VCardPro_default_settings(), $card ? (json_decode($card['settings'], true) ?: []) : []);
@@ -35,7 +34,12 @@ if (!function_exists('vcp_add_thumbs')) {
 		return $items;
 	}
 }
+
+$section_order = VCardPro_sanitize_section_order($s['section_order'] ?? []);
 ?>
+<!-- Autumn-Note Styles -->
+<link rel="stylesheet" href="<?= VCardPro_PLUGIN_URL ?>vendor/autumnnote/autumnnote.css">
+
 <div class="vcp-admin" data-nonce="<?= htmlspecialchars($vcp_nonce) ?>">
 
 <form id="vcp-form" class="vcp-form">
@@ -52,7 +56,9 @@ if (!function_exists('vcp_add_thumbs')) {
 	<hr>
 	
 	<input type="hidden" name="id" value="<?= (int)$card_id ?>">
+	<input type="hidden" name="section_order" id="vcp-section-order-input" value="<?= htmlspecialchars(json_encode($section_order)) ?>">
 
+	<!-- Card Settings -->
 	<fieldset>
 		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="m16.9 22l-.3-1.5q-.3-.125-.562-.262T15.5 19.9l-1.45.45l-1-1.7l1.15-1q-.05-.325-.05-.65t.05-.65l-1.15-1l1-1.7l1.45.45q.275-.2.538-.337t.562-.263l.3-1.5h2l.3 1.5q.3.125.563.263t.537.337l1.45-.45l1 1.7l-1.15 1q.05.325.05.65t-.05.65l1.15 1l-1 1.7l-1.45-.45q-.275.2-.537.338t-.563.262l-.3 1.5zm2.413-3.588q.587-.587.587-1.412t-.587-1.412T17.9 15t-1.412.588T15.9 17t.588 1.413T17.9 19t1.413-.587M4 20q-.825 0-1.412-.587T2 18V6q0-.825.588-1.412T4 4h16q.825 0 1.413.588T22 6v5.325q-.45-.325-.95-.575T20 10.325V8H4v4h9q-.975.95-1.537 2.238T10.9 17q0 .8.175 1.563t.5 1.437z"/></svg> <?php i18n('VCardPro/lang_Section_CardSettings'); ?></legend>
 		<div class="vcp-field-row">
@@ -77,6 +83,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		</div>
 	</fieldset>
 
+	<!-- Header -->
 	<fieldset>
 		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 16 16"><path d="M0 0h16v16H0z" fill="none"/><path fill="currentColor" d="M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 11.25 15h-6.5A1.75 1.75 0 0 1 3 13.25zM6 3a1 1 0 0 0 0 2h4a1 1 0 1 0 0-2z"/></svg> <?php i18n('VCardPro/lang_Section_Header'); ?></legend>
 		<label class="vcp-field">
@@ -100,6 +107,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		</label>
 	</fieldset>
 
+	<!-- Identity & About -->
 	<fieldset>
 		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M14 13h5v-2h-5zm0-3h5V8h-5zm-9 6h8v-.55q0-1.125-1.1-1.787T9 13t-2.9.663T5 15.45zm5.413-4.587Q11 10.825 11 10t-.587-1.412T9 8t-1.412.588T7 10t.588 1.413T9 12t1.413-.587M4 20q-.825 0-1.412-.587T2 18V6q0-.825.588-1.412T4 4h16q.825 0 1.413.588T22 6v12q0 .825-.587 1.413T20 20z"/></svg> <?php i18n('VCardPro/lang_Section_Identity'); ?></legend>
 		<div class="vcp-field-row">
@@ -143,7 +151,6 @@ if (!function_exists('vcp_add_thumbs')) {
 			<label class="vcp-field">
 				<span><?php i18n('VCardPro/lang_LastName'); ?></span>
 				<input type="text" name="last_name" value="<?= htmlspecialchars($last_name) ?>" placeholder="<?php echo strip_tags(i18n_r('VCardPro/lang_LastName_Placeholder')); ?>">
-				<small><?php //i18n('VCardPro/lang_LastName_Help'); ?></small>
 			</label>
 			<label class="vcp-field">
 				<span><?php i18n('VCardPro/lang_Slogan'); ?></span>
@@ -156,13 +163,135 @@ if (!function_exists('vcp_add_thumbs')) {
 				<span><?php i18n('VCardPro/lang_JobTitle'); ?></span>
 				<input type="text" name="title" value="<?= htmlspecialchars($s['title']) ?>">
 			</label>
-			<label class="vcp-field">
-				<span><?php i18n('VCardPro/lang_Section_About'); ?></span>
-				<textarea name="description" class="vcp-textarea-tall" placeholder="<?php echo strip_tags(i18n_r('VCardPro/lang_About_Placeholder')); ?>"><?= htmlspecialchars($s['description']) ?></textarea>
-			</label>
+		</div>
+
+		<div class="vcp-field">
+			<span><?php i18n('VCardPro/lang_Section_About'); ?></span>
+			<textarea id="vcp-desc-editor" name="description" class="vcp-textarea-tall vcp-autumn-note" placeholder="<?php echo strip_tags(i18n_r('VCardPro/lang_About_Placeholder')); ?>"><?= htmlspecialchars($s['description']) ?></textarea>
 		</div>
 	</fieldset>
 
+	<!-- Sortable Sections Container -->
+	<div class="vcp-sortable-sections-hint">
+		<strong><?php i18n('VCardPro/lang_SortableSections_Title'); ?></strong>
+		<p><?php i18n('VCardPro/lang_SortableSections_Help'); ?></p>
+	</div>
+
+	<div id="vcp-sections-container">
+		<?php
+		foreach ($section_order as $sec_name):
+			if ($sec_name === 'custom_links'): ?>
+				<!-- Custom Links -->
+				<fieldset class="vcp-sortable-section" data-section-name="custom_links">
+					<div class="vcp-section-drag-bar">
+						<span class="vcp-drag-handle" title="<?php i18n('VCardPro/lang_DragToReorder'); ?>">&#10021;</span>
+						<span class="vcp-section-tag"><?php i18n('VCardPro/lang_Section_CustomLinks'); ?></span>
+						<span class="vcp-card-item-controls">
+							<button type="button" class="vcp-sec-move-up">&uarr;</button>
+							<button type="button" class="vcp-sec-move-down">&darr;</button>
+						</span>
+					</div>
+					<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M10.6 13.4a1 1 0 0 1-1.4 1.4a4.8 4.8 0 0 1 0-7l3.5-3.6a5.1 5.1 0 0 1 7.1 0a5.1 5.1 0 0 1 0 7.1l-1.5 1.5a6.4 6.4 0 0 0-.4-2.4l.5-.5a3.2 3.2 0 0 0 0-4.3a3.2 3.2 0 0 0-4.3 0l-3.5 3.6a2.9 2.9 0 0 0 0 4.2M23 18v2h-3v3h-2v-3h-3v-2h3v-3h2v3m-3.8-4.3a4.8 4.8 0 0 0-1.4-4.5a1 1 0 0 0-1.4 1.4a2.9 2.9 0 0 1 0 4.2l-3.5 3.6a3.2 3.2 0 0 1-4.3 0a3.2 3.2 0 0 1 0-4.3l.5-.4a7.3 7.3 0 0 1-.4-2.5l-1.5 1.5a5.1 5.1 0 0 0 0 7.1a5.1 5.1 0 0 0 7.1 0l1.8-1.8a6 6 0 0 1 3.1-4.3"/></svg> <?php i18n('VCardPro/lang_Section_CustomLinks'); ?></legend>
+					<label class="vcp-field">
+						<span><?php i18n('VCardPro/lang_CustomLinks_Title'); ?></span>
+						<input type="text" name="custom_links_title" value="<?= htmlspecialchars($s['custom_links_title']) ?>" placeholder="<?php i18n('VCardPro/lang_Section_CustomLinks_Info'); ?>">
+						<small><?php i18n('VCardPro/lang_CustomLinks_Title_Help'); ?></small>
+					</label>
+					<p class="vcp-note"><?php i18n('VCardPro/lang_CustomLinks_Note'); ?></p>
+					<button style="margin:.5rem 0 1.5rem" type="button" class="vcp-btn" id="vcp-add-link"><?php i18n('VCardPro/lang_AddLink'); ?></button>
+					<input type="hidden" name="custom_links_json" id="vcp-links-json">
+					<div id="vcp-links-rows" class="vcp-card-grid vcp-gallery-grid"></div>
+				</fieldset>
+
+			<?php elseif ($sec_name === 'services'): ?>
+				<!-- Services -->
+				<fieldset class="vcp-sortable-section" data-section-name="services">
+					<div class="vcp-section-drag-bar">
+						<span class="vcp-drag-handle" title="<?php i18n('VCardPro/lang_DragToReorder'); ?>">&#10021;</span>
+						<span class="vcp-section-tag"><?php i18n('VCardPro/lang_Section_Services'); ?></span>
+						<span class="vcp-card-item-controls">
+							<button type="button" class="vcp-sec-move-up">&uarr;</button>
+							<button type="button" class="vcp-sec-move-down">&darr;</button>
+						</span>
+					</div>
+					<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 14 14"><path d="M0 0h14v14H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M9.336.918c.328-.8 1.46-.8 1.789 0l.472 1.151l1.289.113c.862.076 1.198 1.16.529 1.71l-.931.765l.31 1.433c.183.849-.76 1.49-1.483 1.007l-1.08-.723l-1.081.723c-.723.483-1.666-.158-1.482-1.007l.31-1.433l-.932-.765c-.669-.55-.333-1.634.53-1.71l1.288-.113zm1.669 8.578l-2.488.59l-1.456.363a2.5 2.5 0 0 1-1.103.023l-2.533-.517a.5.5 0 0 1 .196-.98l1.133.221l.243.043a.87.87 0 0 0 .367-1.7L3.06 6.951a4.6 4.6 0 0 0-1.46-.13l-.905.065a.5.5 0 0 0-.465.498v4.357a.5.5 0 0 0 .334.471l3.024 1.071a6.95 6.95 0 0 0 4.933-.113l3.238-1.315a1.242 1.242 0 0 0-.754-2.359" clip-rule="evenodd"/></svg> <?php i18n('VCardPro/lang_Section_Services'); ?></legend>
+					<button type="button" class="vcp-btn" id="vcp-add-service"><?php i18n('VCardPro/lang_AddService'); ?></button>
+					<input type="hidden" name="services_json" id="vcp-services-json">
+					<label class="vcp-inline vcp-carousel-toggle">
+						<input type="checkbox" name="services_carousel" <?= !empty($s['services_carousel']) ? 'checked' : '' ?>>
+						<?php i18n('VCardPro/lang_ShowAsCarousel'); ?>
+					</label><hr>
+					<div id="vcp-services-rows" class="vcp-card-grid"></div>
+				</fieldset>
+
+			<?php elseif ($sec_name === 'products'): ?>
+				<!-- Products -->
+				<fieldset class="vcp-sortable-section" data-section-name="products">
+					<div class="vcp-section-drag-bar">
+						<span class="vcp-drag-handle" title="<?php i18n('VCardPro/lang_DragToReorder'); ?>">&#10021;</span>
+						<span class="vcp-section-tag"><?php i18n('VCardPro/lang_Section_Products'); ?></span>
+						<span class="vcp-card-item-controls">
+							<button type="button" class="vcp-sec-move-up">&uarr;</button>
+							<button type="button" class="vcp-sec-move-down">&darr;</button>
+						</span>
+					</div>
+					<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 48 48"><path d="M0 0h48v48H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M31.413 1.5c-1.342 0-2.482.419-3.337 1.169c-.842.738-1.317 1.715-1.493 2.688c-.201 1.107-.025 2.409.612 3.452a4.58 4.58 0 0 0-1.572 3.184A59 59 0 0 0 25.5 16c0 1.657.053 2.98.123 4.007c.164 2.394 2.031 4.16 4.368 4.316c1.131.076 2.623.143 4.509.168V12.043a1.5 1.5 0 1 1 3 0v12.448a84 84 0 0 0 4.509-.168c2.337-.156 4.204-1.922 4.368-4.316c.07-1.026.123-2.35.123-4.007s-.053-2.98-.123-4.007a4.58 4.58 0 0 0-1.572-3.184c.637-1.043.813-2.345.612-3.452c-.176-.973-.651-1.95-1.493-2.688c-.855-.75-1.995-1.169-3.337-1.169c-2.174 0-3.658 1.11-4.587 2.45c-.929-1.34-2.413-2.45-4.587-2.45m10.44 6.166l-.024-.055c.362-.148.805-.792.637-1.718c-.073-.402-.256-.737-.52-.968c-.25-.219-.663-.425-1.36-.425c-1.094 0-1.806.563-2.323 1.484a6 6 0 0 0-.577 1.528a84 84 0 0 1 4.166.154Zm-7.54-.154a6 6 0 0 0-.576-1.528c-.516-.92-1.23-1.484-2.324-1.484c-.697 0-1.11.206-1.36.425c-.263.23-.446.566-.519.968c-.168.926.274 1.57.637 1.718l-.023.055a84 84 0 0 1 4.166-.154Zm-31.01 18.36a2.78 2.78 0 0 0-1.939 2.388C1.201 29.904 1 32.452 1 35c0 2.366.174 4.733.33 6.375a2.844 2.844 0 0 0 2.398 2.54C7.962 44.596 17.526 46 24.284 46c5.116 0 15.352-3.444 20.138-5.161c1.559-.56 2.705-2.087 2.199-3.663c-.679-2.11-2.12-2.91-3.116-3.213c-.68-.207-1.393-.123-2.093-.002c-3.275.569-13.348 2.261-17.128 2.261c-1.783 0-4.217-.326-5.642-.543a1.39 1.39 0 0 1-1.173-1.38c0-.83.708-1.482 1.535-1.415l7.715.63c1.747.142 3.284-1.257 2.884-2.964c-.214-.917-.5-1.68-.784-2.29c-.594-1.273-1.833-2.036-3.194-2.386c-2.81-.723-8.022-1.874-12.7-1.874c-3.115 0-7.3 1.15-9.622 1.872" clip-rule="evenodd"/></svg> <?php i18n('VCardPro/lang_Section_Products'); ?></legend>
+					<button type="button" class="vcp-btn" id="vcp-add-product"><?php i18n('VCardPro/lang_AddProduct'); ?></button>
+					<input type="hidden" name="products_json" id="vcp-products-json">
+					<label class="vcp-inline vcp-carousel-toggle">
+						<input type="checkbox" name="products_carousel" <?= !empty($s['products_carousel']) ? 'checked' : '' ?>>
+						<?php i18n('VCardPro/lang_ShowAsCarousel'); ?>
+					</label><hr>
+					<div id="vcp-products-rows" class="vcp-card-grid"></div>
+				</fieldset>
+
+			<?php elseif ($sec_name === 'gallery'): ?>
+				<!-- Gallery -->
+				<fieldset class="vcp-sortable-section" data-section-name="gallery">
+					<div class="vcp-section-drag-bar">
+						<span class="vcp-drag-handle" title="<?php i18n('VCardPro/lang_DragToReorder'); ?>">&#10021;</span>
+						<span class="vcp-section-tag"><?php i18n('VCardPro/lang_Section_Gallery'); ?></span>
+						<span class="vcp-card-item-controls">
+							<button type="button" class="vcp-sec-move-up">&uarr;</button>
+							<button type="button" class="vcp-sec-move-down">&darr;</button>
+						</span>
+					</div>
+					<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 36 36"><path d="M0 0h36v36H0z" fill="none"/><path fill="currentColor" d="M30.14 3a1 1 0 0 0-1-1h-22a1 1 0 0 0-1 1v1h24Z" class="clr-i-solid clr-i-solid-path-1"/><path fill="currentColor" d="M32.12 7a1 1 0 0 0-1-1h-26a1 1 0 0 0-1 1v1h28Z" class="clr-i-solid clr-i-solid-path-2"/><path fill="currentColor" d="M32.12 10H3.88A1.88 1.88 0 0 0 2 11.88v18.24A1.88 1.88 0 0 0 3.88 32h28.24A1.88 1.88 0 0 0 34 30.12V11.88A1.88 1.88 0 0 0 32.12 10M8.56 13.45a3 3 0 1 1-3 3a3 3 0 0 1 3-3M30 28H6l7.46-7.47a.71.71 0 0 1 1 0l3.68 3.68L23.21 19a.71.71 0 0 1 1 0L30 24.79Z" class="clr-i-solid clr-i-solid-path-3"/><path fill="none" d="M0 0h36v36H0z"/></svg> <?php i18n('VCardPro/lang_Section_Gallery'); ?></legend>
+					<button type="button" class="vcp-btn" id="vcp-add-gallery-image"><?php i18n('VCardPro/lang_AddImage'); ?></button>
+					<input type="hidden" name="gallery_json" id="vcp-gallery-json">
+					<label class="vcp-inline vcp-carousel-toggle">
+						<input type="checkbox" name="gallery_carousel" <?= !empty($s['gallery_carousel']) ? 'checked' : '' ?>>
+						<?php i18n('VCardPro/lang_ShowAsCarousel'); ?>
+					</label><hr>
+					<div id="vcp-gallery-rows" class="vcp-card-grid vcp-gallery-grid"></div>
+				</fieldset>
+
+			<?php elseif ($sec_name === 'additional_info'): ?>
+				<!-- Additional Information -->
+				<fieldset class="vcp-sortable-section" data-section-name="additional_info">
+					<div class="vcp-section-drag-bar">
+						<span class="vcp-drag-handle" title="<?php i18n('VCardPro/lang_DragToReorder'); ?>">&#10021;</span>
+						<span class="vcp-section-tag"><?php i18n('VCardPro/lang_Section_AdditionalInfo'); ?></span>
+						<span class="vcp-card-item-controls">
+							<button type="button" class="vcp-sec-move-up">&uarr;</button>
+							<button type="button" class="vcp-sec-move-down">&darr;</button>
+						</span>
+					</div>
+					<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M11 17h2v-6h-2zm1-8q.425 0 .713-.288T13 8t-.288-.712T12 7t-.712.288T11 8t.288.713T12 9m0 13q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22"/></svg> <?php i18n('VCardPro/lang_Section_AdditionalInfo'); ?></legend>
+					<label class="vcp-field">
+						<span><?php i18n('VCardPro/lang_AdditionalTitle'); ?></span>
+						<input type="text" name="additional_title" value="<?= htmlspecialchars($s['additional_title']) ?>" placeholder="<?php i18n('VCardPro/lang_AdditionalTitle_Placeholder'); ?>">
+					</label>
+					<div class="vcp-field">
+						<span><?php i18n('VCardPro/lang_AdditionalContent'); ?></span>
+						<textarea id="vcp-additional-editor" name="additional_info" class="vcp-textarea-tall vcp-autumn-note" placeholder="<?php i18n('VCardPro/lang_AdditionalContent_Placeholder'); ?>"><?= htmlspecialchars($s['additional_info']) ?></textarea>
+					</div>
+				</fieldset>
+			<?php endif; ?>
+		<?php endforeach; ?>
+	</div>
+
+	<!-- Contact -->
 	<fieldset>
 		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M2 21q-.825 0-1.412-.587T0 19V5q0-.825.588-1.412T2 3h20q.825 0 1.413.588T24 5v14q0 .825-.587 1.413T22 21zm9.125-7.875Q12 12.25 12 11t-.875-2.125T9 8t-2.125.875T6 11t.875 2.125T9 14t2.125-.875M19 18l2-2l-1.5-2h-1.65q-.15-.45-.25-.962T17.5 12t.1-1.012t.25-.988h1.65L21 8l-2-2q-1.35 1.05-2.175 2.663T16 12t.825 3.338T19 18M2.1 19h13.8q-1.05-1.875-2.9-2.937T9 15t-4 1.063T2.1 19"/></svg> <?php i18n('VCardPro/lang_Section_Contact'); ?></legend>
 		<div class="vcp-field-row">
@@ -188,6 +317,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		</div>
 	</fieldset>
 
+	<!-- Address -->
 	<fieldset>
 		<legend><?php i18n('VCardPro/lang_Section_Address'); ?></legend>
 		<label class="vcp-field">
@@ -200,6 +330,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		<small><?php i18n('VCardPro/lang_ShowMap_Help'); ?></small>
 	</fieldset>
 
+	<!-- Social Links -->
 	<fieldset>
 		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 512 512"><path d="M0 0h512v512H0z" fill="none"/><path fill="currentColor" d="M378 324a69.78 69.78 0 0 0-48.83 19.91L202 272.41a69.7 69.7 0 0 0 0-32.82l127.13-71.5A69.76 69.76 0 1 0 308.87 129l-130.13 73.2a70 70 0 1 0 0 107.56L308.87 383A70 70 0 1 0 378 324"/></svg> <?php i18n('VCardPro/lang_Section_Social'); ?></legend>
 		<div class="vcp-field-row">
@@ -217,47 +348,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		<p class="vcp-note"><?php i18n('VCardPro/lang_Social_Wa_Note'); ?></p>
 	</fieldset>
 
-	<fieldset>
-		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M10.6 13.4a1 1 0 0 1-1.4 1.4a4.8 4.8 0 0 1 0-7l3.5-3.6a5.1 5.1 0 0 1 7.1 0a5.1 5.1 0 0 1 0 7.1l-1.5 1.5a6.4 6.4 0 0 0-.4-2.4l.5-.5a3.2 3.2 0 0 0 0-4.3a3.2 3.2 0 0 0-4.3 0l-3.5 3.6a2.9 2.9 0 0 0 0 4.2M23 18v2h-3v3h-2v-3h-3v-2h3v-3h2v3m-3.8-4.3a4.8 4.8 0 0 0-1.4-4.5a1 1 0 0 0-1.4 1.4a2.9 2.9 0 0 1 0 4.2l-3.5 3.6a3.2 3.2 0 0 1-4.3 0a3.2 3.2 0 0 1 0-4.3l.5-.4a7.3 7.3 0 0 1-.4-2.5l-1.5 1.5a5.1 5.1 0 0 0 0 7.1a5.1 5.1 0 0 0 7.1 0l1.8-1.8a6 6 0 0 1 3.1-4.3"/></svg> <?php i18n('VCardPro/lang_Section_CustomLinks'); ?></legend>
-		<p class="vcp-note"><?php i18n('VCardPro/lang_CustomLinks_Note'); ?></p>
-		<button style="margin:.5rem 0 1.5rem" type="button" class="vcp-btn" id="vcp-add-link"><?php i18n('VCardPro/lang_AddLink'); ?></button>
-		<input type="hidden" name="custom_links_json" id="vcp-links-json">
-		<div id="vcp-links-rows" class="vcp-card-grid vcp-gallery-grid"></div>
-	</fieldset>
-
-	<fieldset>
-		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 14 14"><path d="M0 0h14v14H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M9.336.918c.328-.8 1.46-.8 1.789 0l.472 1.151l1.289.113c.862.076 1.198 1.16.529 1.71l-.931.765l.31 1.433c.183.849-.76 1.49-1.483 1.007l-1.08-.723l-1.081.723c-.723.483-1.666-.158-1.482-1.007l.31-1.433l-.932-.765c-.669-.55-.333-1.634.53-1.71l1.288-.113zm1.669 8.578l-2.488.59l-1.456.363a2.5 2.5 0 0 1-1.103.023l-2.533-.517a.5.5 0 0 1 .196-.98l1.133.221l.243.043a.87.87 0 0 0 .367-1.7L3.06 6.951a4.6 4.6 0 0 0-1.46-.13l-.905.065a.5.5 0 0 0-.465.498v4.357a.5.5 0 0 0 .334.471l3.024 1.071a6.95 6.95 0 0 0 4.933-.113l3.238-1.315a1.242 1.242 0 0 0-.754-2.359" clip-rule="evenodd"/></svg> <?php i18n('VCardPro/lang_Section_Services'); ?></legend>
-		<button type="button" class="vcp-btn" id="vcp-add-service"><?php i18n('VCardPro/lang_AddService'); ?></button>
-		<input type="hidden" name="services_json" id="vcp-services-json">
-		<label class="vcp-inline vcp-carousel-toggle">
-			<input type="checkbox" name="services_carousel" <?= !empty($s['services_carousel']) ? 'checked' : '' ?>>
-			<?php i18n('VCardPro/lang_ShowAsCarousel'); ?>
-		</label><hr>
-		<div id="vcp-services-rows" class="vcp-card-grid"></div>
-	</fieldset>
-
-	<fieldset>
-		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 48 48"><path d="M0 0h48v48H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M31.413 1.5c-1.342 0-2.482.419-3.337 1.169c-.842.738-1.317 1.715-1.493 2.688c-.201 1.107-.025 2.409.612 3.452a4.58 4.58 0 0 0-1.572 3.184A59 59 0 0 0 25.5 16c0 1.657.053 2.98.123 4.007c.164 2.394 2.031 4.16 4.368 4.316c1.131.076 2.623.143 4.509.168V12.043a1.5 1.5 0 1 1 3 0v12.448a84 84 0 0 0 4.509-.168c2.337-.156 4.204-1.922 4.368-4.316c.07-1.026.123-2.35.123-4.007s-.053-2.98-.123-4.007a4.58 4.58 0 0 0-1.572-3.184c.637-1.043.813-2.345.612-3.452c-.176-.973-.651-1.95-1.493-2.688c-.855-.75-1.995-1.169-3.337-1.169c-2.174 0-3.658 1.11-4.587 2.45c-.929-1.34-2.413-2.45-4.587-2.45m10.44 6.166l-.024-.055c.362-.148.805-.792.637-1.718c-.073-.402-.256-.737-.52-.968c-.25-.219-.663-.425-1.36-.425c-1.094 0-1.806.563-2.323 1.484a6 6 0 0 0-.577 1.528a84 84 0 0 1 4.166.154Zm-7.54-.154a6 6 0 0 0-.576-1.528c-.516-.92-1.23-1.484-2.324-1.484c-.697 0-1.11.206-1.36.425c-.263.23-.446.566-.519.968c-.168.926.274 1.57.637 1.718l-.023.055a84 84 0 0 1 4.166-.154Zm-31.01 18.36a2.78 2.78 0 0 0-1.939 2.388C1.201 29.904 1 32.452 1 35c0 2.366.174 4.733.33 6.375a2.844 2.844 0 0 0 2.398 2.54C7.962 44.596 17.526 46 24.284 46c5.116 0 15.352-3.444 20.138-5.161c1.559-.56 2.705-2.087 2.199-3.663c-.679-2.11-2.12-2.91-3.116-3.213c-.68-.207-1.393-.123-2.093-.002c-3.275.569-13.348 2.261-17.128 2.261c-1.783 0-4.217-.326-5.642-.543a1.39 1.39 0 0 1-1.173-1.38c0-.83.708-1.482 1.535-1.415l7.715.63c1.747.142 3.284-1.257 2.884-2.964c-.214-.917-.5-1.68-.784-2.29c-.594-1.273-1.833-2.036-3.194-2.386c-2.81-.723-8.022-1.874-12.7-1.874c-3.115 0-7.3 1.15-9.622 1.872" clip-rule="evenodd"/></svg> <?php i18n('VCardPro/lang_Section_Products'); ?></legend>
-		<button type="button" class="vcp-btn" id="vcp-add-product"><?php i18n('VCardPro/lang_AddProduct'); ?></button>
-		<input type="hidden" name="products_json" id="vcp-products-json">
-		<label class="vcp-inline vcp-carousel-toggle">
-			<input type="checkbox" name="products_carousel" <?= !empty($s['products_carousel']) ? 'checked' : '' ?>>
-			<?php i18n('VCardPro/lang_ShowAsCarousel'); ?>
-		</label><hr>
-		<div id="vcp-products-rows" class="vcp-card-grid"></div>
-	</fieldset>
-
-	<fieldset>
-		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 36 36"><path d="M0 0h36v36H0z" fill="none"/><path fill="currentColor" d="M30.14 3a1 1 0 0 0-1-1h-22a1 1 0 0 0-1 1v1h24Z" class="clr-i-solid clr-i-solid-path-1"/><path fill="currentColor" d="M32.12 7a1 1 0 0 0-1-1h-26a1 1 0 0 0-1 1v1h28Z" class="clr-i-solid clr-i-solid-path-2"/><path fill="currentColor" d="M32.12 10H3.88A1.88 1.88 0 0 0 2 11.88v18.24A1.88 1.88 0 0 0 3.88 32h28.24A1.88 1.88 0 0 0 34 30.12V11.88A1.88 1.88 0 0 0 32.12 10M8.56 13.45a3 3 0 1 1-3 3a3 3 0 0 1 3-3M30 28H6l7.46-7.47a.71.71 0 0 1 1 0l3.68 3.68L23.21 19a.71.71 0 0 1 1 0L30 24.79Z" class="clr-i-solid clr-i-solid-path-3"/><path fill="none" d="M0 0h36v36H0z"/></svg> <?php i18n('VCardPro/lang_Section_Gallery'); ?></legend>
-		<button type="button" class="vcp-btn" id="vcp-add-gallery-image"><?php i18n('VCardPro/lang_AddImage'); ?></button>
-		<input type="hidden" name="gallery_json" id="vcp-gallery-json">
-		<label class="vcp-inline vcp-carousel-toggle">
-			<input type="checkbox" name="gallery_carousel" <?= !empty($s['gallery_carousel']) ? 'checked' : '' ?>>
-			<?php i18n('VCardPro/lang_ShowAsCarousel'); ?>
-		</label><hr>
-		<div id="vcp-gallery-rows" class="vcp-card-grid vcp-gallery-grid"></div>
-	</fieldset>
-
+	<!-- Hours -->
 	<fieldset>
 		<legend><svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle" width="1.5em" height="1.5em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M18 4H2V2h16zm-.5 9H16v5l3.61 2.16l.75-1.22l-2.86-1.69zm6.5 4c0 3.87-3.13 7-7 7c-3.53 0-6.43-2.61-6.92-6H2v-6H1v-2l1-5h16l1 5v.29c2.89.87 5 3.54 5 6.71M4 16h6v-4H4zm18 1c0-2.76-2.24-5-5-5s-5 2.24-5 5s2.24 5 5 5s5-2.24 5-5"/></svg> <?php i18n('VCardPro/lang_Section_Hours'); ?></legend>
 		<p class="vcp-note"><?php i18n('VCardPro/lang_Hours_SplitNote'); ?></p>
@@ -288,10 +379,10 @@ if (!function_exists('vcp_add_thumbs')) {
 
 </div><!-- .vcp-admin -->
 
-<!-- Toast notification - fixed position so it's visible regardless of scroll position -->
+<!-- Toast notification -->
 <div id="vcp-toast" class="vcp-toast" role="status" aria-live="polite"></div>
 
-<!-- Image picker modal (reused for photo + header image) -->
+<!-- Image picker modal -->
 <div class="vcp-modal" id="vcp-modal" style="display:none;">
 	<div class="vcp-modal-inner">
 		<div class="vcp-modal-head">
@@ -299,7 +390,6 @@ if (!function_exists('vcp_add_thumbs')) {
 			<button type="button" class="vcp-modal-close" id="vcp-modal-close">&times;</button>
 		</div>
 
-		<!-- Breadcrumb Path Bar -->
 		<div class="vcp-modal-nav">
 			<span class="vcp-breadcrumb" id="vcp-breadcrumb"></span>
 		</div>
@@ -322,6 +412,9 @@ if (!function_exists('vcp_add_thumbs')) {
 	</div>
 </div>
 
+<!-- Autumn-Note Script -->
+<script src="<?= VCardPro_PLUGIN_URL ?>vendor/autumnnote/autumnnote.umd.js"></script>
+
 <style>
 .vcp-admin{font-family:inherit}
 .vcp-admin .vcp-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem;position:sticky;top:0;background:#fff;padding:.5rem 0;z-index:10}
@@ -333,7 +426,7 @@ if (!function_exists('vcp_add_thumbs')) {
 .vcp-admin .vcp-btn-primary{background:#23AD48;border-color:#23AD48;color:#fff}
 .vcp-admin .vcp-btn-primary:hover{background:#2dd55b}
 
-.vcp-admin .vcp-form fieldset{border:1px solid #e5e7eb;border-radius:8px;margin-bottom:1rem;padding:1rem 1.25rem;background:#fff}
+.vcp-admin .vcp-form fieldset{border:1px solid #e5e7eb;border-radius:8px;margin-bottom:1rem;padding:1rem 1.25rem;background:#fff;position:relative}
 .vcp-admin .vcp-form legend{font-weight:700;padding:0 .4rem;color:#2764e7;font-size:.85rem}
 .vcp-admin .vcp-field{display:block;margin-bottom:.85rem}
 .vcp-admin .vcp-field span{display:block;font-weight:600;font-size:.875rem;margin-bottom:.3rem}
@@ -342,6 +435,9 @@ if (!function_exists('vcp_add_thumbs')) {
 .vcp-admin .vcp-field select{width:100%;max-width:420px;box-sizing:border-box;padding:.5rem .65rem;border:1px solid #d0d5dd;border-radius:5px;font-family:inherit;font-size:.9rem;background:#fff;color:#1a1a2e}
 .vcp-admin .vcp-field textarea{resize:vertical}
 .vcp-admin .vcp-textarea-tall{height:120px}
+.vcp-admin .vcp-field .an-container{max-width:100%}
+.vcp-admin .vcp-field .an-container textarea.an-codeview{width:100%;max-width:none;height:auto;min-height:200px;margin:0;padding:12px 14px;border:none;border-radius:0;background:#1e1e2e;color:#cdd6f4;font-family:SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:13px;line-height:1.5;box-sizing:border-box;resize:vertical}
+.vcp-admin .vcp-field .an-container span{margin-bottom:0;font-weight:inherit;font-size:inherit}
 .vcp-admin .vcp-field small,.vcp-admin small {display:block;color:#6b7280;margin:.7rem 0 ;font-size:.74rem;font-weight:normal;max-width:420px}
 .vcp-admin .vcp-field-row{display:flex;gap:1rem;flex-wrap:wrap}
 .vcp-admin .vcp-field-row .vcp-field{flex:1;min-width:180px}
@@ -356,6 +452,16 @@ if (!function_exists('vcp_add_thumbs')) {
 .vcp-admin .vcp-preview{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;background:#f4f6f9}
 .vcp-admin .vcp-preview-round{border-radius:50%}
 .vcp-admin .vcp-actions{margin-top:1rem;display:flex;gap:.6rem;align-items:center}
+
+/* Sortable Sections Dragging Bar */
+.vcp-sortable-sections-hint{background:#f8fafc;border-left:4px solid #2764e7;padding:.75rem 1rem;margin:1.5rem 0 1rem;border-radius:0 6px 6px 0}
+.vcp-sortable-sections-hint strong{color:#1a1a2e;font-size:.9rem}
+.vcp-sortable-sections-hint p{margin:.25rem 0 0;font-size:.8rem;color:#6b7280}
+.vcp-sortable-section{transition:box-shadow .2s,border-color .2s;cursor:default}
+.vcp-sortable-section.vcp-section-dragging{opacity:.4;border:2px dashed #2764e7}
+.vcp-section-drag-bar{display:flex;align-items:center;justify-content:space-between;background:#f4f6f9;padding:.4rem .75rem;border-radius:6px;margin-bottom:.85rem;border:1px solid #e2e8f0}
+.vcp-section-drag-bar .vcp-drag-handle{font-size:1.1rem;color:#64748b;cursor:grab}
+.vcp-section-tag{font-size:.8rem;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:.03em}
 
 .vcp-toast{position:fixed;bottom:1.5rem;right:1.5rem;min-width:220px;max-width:360px;padding:.85rem 1.1rem;border-radius:8px;font-size:.9rem;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:99999;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
 .vcp-toast.vcp-toast-show{opacity:1;transform:translateY(0)}
@@ -453,19 +559,13 @@ if (!function_exists('vcp_add_thumbs')) {
 
 		colorText.addEventListener('input', function() {
 			var val = colorText.value.trim();
-			if (val && val[0] !== '#') {
-				val = '#' + val;
-			}
-			if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
-				colorPicker.value = val;
-			}
+			if (val && val[0] !== '#') val = '#' + val;
+			if (/^#[0-9A-Fa-f]{6}$/.test(val)) colorPicker.value = val;
 		});
 
 		colorText.addEventListener('blur', function() {
 			var val = colorText.value.trim();
-			if (val && val[0] !== '#') {
-				val = '#' + val;
-			}
+			if (val && val[0] !== '#') val = '#' + val;
 			if (/^#([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])$/.test(val)) {
 				val = '#' + val[1] + val[1] + val[2] + val[2] + val[3] + val[3];
 			}
@@ -524,7 +624,7 @@ if (!function_exists('vcp_add_thumbs')) {
 	hydrateRepeatList('vcp-services-rows', initialServices);
 	hydrateRepeatList('vcp-products-rows', initialProducts);
 
-	// ── Gallery rows (image + caption, simpler than Services/Products) ────────
+	// ── Gallery rows ─────────────────────────────────────────────────────────
 	var initialGallery = <?= json_encode(vcp_add_thumbs($s['gallery'], 'image')) ?>;
 
 	function makeGalleryRow(data) {
@@ -571,7 +671,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		return out;
 	}
 
-	// ── Custom Links rows (optional icon + label + url) ────────────────────────
+	// ── Custom Links rows ─────────────────────────────────────────────────────
 	var initialLinks = <?= json_encode(vcp_add_thumbs($s['custom_links'], 'icon')) ?>;
 
 	function makeLinkRow(data) {
@@ -629,7 +729,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		document.getElementById('vcp-products-rows').appendChild(makeRepeatRow());
 	});
 
-	// Delegated card controls (remove / move up / move down)
+	// Item controls within cards
 	document.addEventListener('click', function(e){
 		var row = e.target.closest('.vcp-card-item');
 		if (!row) return;
@@ -644,11 +744,11 @@ if (!function_exists('vcp_add_thumbs')) {
 		}
 	});
 
-	// Drag-and-drop reordering for cards
+	// Drag-and-drop reordering for items inside repeaters
 	var draggedCard = null;
 	document.addEventListener('dragstart', function(e){
 		var card = e.target.closest('.vcp-card-item');
-		if (!card) { e.preventDefault(); return; }
+		if (!card) return;
 		draggedCard = card;
 		e.dataTransfer.effectAllowed = 'move';
 		try { e.dataTransfer.setData('text/plain', ''); } catch (err) {}
@@ -682,7 +782,72 @@ if (!function_exists('vcp_add_thumbs')) {
 		return out;
 	}
 
-	// ── Business Hours
+	// ── Sortable Sections Logic ───────────────────────────────────────────────
+	var sectionsContainer = document.getElementById('vcp-sections-container');
+	var draggedSection = null;
+
+	function updateSectionOrderInput() {
+		var secs = document.querySelectorAll('#vcp-sections-container .vcp-sortable-section');
+		var order = [];
+		secs.forEach(function(sec){
+			if (sec.dataset.sectionName) order.push(sec.dataset.sectionName);
+		});
+		document.getElementById('vcp-section-order-input').value = JSON.stringify(order);
+	}
+
+	if (sectionsContainer) {
+		sectionsContainer.addEventListener('click', function(e){
+			var sec = e.target.closest('.vcp-sortable-section');
+			if (!sec) return;
+
+			if (e.target.closest('.vcp-sec-move-up')) {
+				var prev = sec.previousElementSibling;
+				if (prev && prev.classList.contains('vcp-sortable-section')) {
+					sectionsContainer.insertBefore(sec, prev);
+					updateSectionOrderInput();
+				}
+			} else if (e.target.closest('.vcp-sec-move-down')) {
+				var next = sec.nextElementSibling;
+				if (next && next.classList.contains('vcp-sortable-section')) {
+					sectionsContainer.insertBefore(next, sec);
+					updateSectionOrderInput();
+				}
+			}
+		});
+
+		sectionsContainer.addEventListener('mousedown', function(e){
+			var sec = e.target.closest('.vcp-sortable-section');
+			if (!sec) return;
+			sec.draggable = !!e.target.closest('.vcp-section-drag-bar') && !e.target.closest('button');
+		});
+
+		sectionsContainer.addEventListener('dragstart', function(e){
+			var sec = e.target.closest('.vcp-sortable-section');
+			if (!sec || e.target.closest('.vcp-card-item') || e.target.closest('.an-container') || e.target.closest('.autumn-note')) return;
+			draggedSection = sec;
+			e.dataTransfer.effectAllowed = 'move';
+			try { e.dataTransfer.setData('text/plain', ''); } catch (err) {}
+			setTimeout(function(){ sec.classList.add('vcp-section-dragging'); }, 0);
+		});
+
+		sectionsContainer.addEventListener('dragend', function(){
+			if (draggedSection) { draggedSection.classList.remove('vcp-section-dragging'); draggedSection.draggable = false; }
+			draggedSection = null;
+			updateSectionOrderInput();
+		});
+
+		sectionsContainer.addEventListener('dragover', function(e){
+			if (!draggedSection) return;
+			var sec = e.target.closest('.vcp-sortable-section');
+			if (!sec || sec === draggedSection) return;
+			e.preventDefault();
+			var rect = sec.getBoundingClientRect();
+			var before = (e.clientY - rect.top) < (rect.height / 2);
+			sectionsContainer.insertBefore(draggedSection, before ? sec : sec.nextSibling);
+		});
+	}
+
+	// ── Business Hours ────────────────────────────────────────────────────────
 	document.addEventListener('change', function(e){
 		if (!e.target.classList.contains('vcp-hours-closed')) return;
 		var tr = e.target.closest('tr');
@@ -694,12 +859,112 @@ if (!function_exists('vcp_add_thumbs')) {
 		if (rangesCell) rangesCell.style.display = e.target.checked ? 'none' : '';
 	});
 
+	// ── Autumn-Note Rich Text Editor Initialization ───────────────────────────
+	var autumnEditors = [];
+	function createAutumnEditor(el, opts) {
+		var AN = window.AutumnNote;
+		if (AN && typeof AN.create === 'function') return AN.create(el, opts);
+		if (typeof AN === 'function') return new AN(el, opts);
+		if (AN && typeof AN.default === 'function') return new AN.default(el, opts);
+		if (AN && AN.default && typeof AN.default.create === 'function') return AN.default.create(el, opts);
+		return null;
+	}
+	// Custom toolbar.
+	function buildAutumnToolbar() {
+		var B = (window.AutumnNote && window.AutumnNote.buttons) || {};
+		var layout = [
+			['undoBtn', 'redoBtn'],
+			['boldBtn', 'italicBtn', 'underlineBtn', 'strikeBtn'],
+			['foreColorBtn', 'backColorBtn'],
+			['alignLeftBtn', 'alignCenterBtn', 'alignRightBtn', 'alignJustifyBtn'],
+			['ulBtn', 'olBtn', 'checklistBtn', 'indentBtn', 'outdentBtn'],
+			['hrBtn', 'linkBtn'],
+			['codeviewBtn'],
+		];
+		return layout.map(function(group){
+			return group.map(function(name){
+				if (!B[name]) console.warn('VCardPro: AutumnNote button not found: ' + name);
+				return B[name];
+			}).filter(Boolean);
+		}).filter(function(group){ return group.length; });
+	}
+
+	function initAutumnNote() {
+		if (typeof window.AutumnNote === 'undefined') {
+			console.error('VCardPro: AutumnNote script not loaded (check vendor/autumnnote/autumnnote.umd.js).');
+			return;
+		}
+		var toolbar = buildAutumnToolbar();
+		['#vcp-desc-editor', '#vcp-additional-editor'].forEach(function(sel){
+			var el = document.querySelector(sel);
+			if (!el) return;
+			try {
+				var ed = createAutumnEditor(el, {
+					placeholder: el.getAttribute('placeholder') || '',
+					height: 220,
+					toolbar: toolbar
+				});
+				if (ed) autumnEditors.push({el: el, instance: ed});
+			} catch (err) {
+				console.error('VCardPro: AutumnNote init failed for ' + sel, err);
+			}
+		});
+	}
+	// Remove HTML comments
+	function stripHtmlComments(html) {
+		return String(html).replace(/<!--[\s\S]*?-->/g, '');
+	}
+	function removeCommentNodes(root) {
+		var walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT, null);
+		var nodes = [];
+		while (walker.nextNode()) nodes.push(walker.currentNode);
+		nodes.forEach(function(n){ n.parentNode.removeChild(n); });
+	}
+	document.addEventListener('paste', function(e){
+		var area = e.target && e.target.closest ? e.target.closest('.an-container [contenteditable]') : null;
+		if (!area) return;
+		[0, 60].forEach(function(delay){
+			setTimeout(function(){ removeCommentNodes(area); }, delay);
+		});
+	}, true);
+
+	// Ask the browser to create <p> (not <div>) when Enter is pressed.
+	document.addEventListener('focusin', function(e){
+		if (e.target && e.target.closest && e.target.closest('.an-container [contenteditable]')) {
+			try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (err) {}
+		}
+	});
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initAutumnNote);
+	} else {
+		initAutumnNote();
+	}
+
+	// ── Save Form Submission ──────────────────────────────────────────────────
 	form.addEventListener('submit', function(e){
 		e.preventDefault();
+
+		// Sync AutumnNote content back to textareas prior to FormData construction
+		autumnEditors.forEach(function(item){
+			var inst = item.instance;
+			if (!inst) return;
+			if (typeof inst.getHTML === 'function') {
+				item.el.value = stripHtmlComments(inst.getHTML());
+			} else if (typeof inst.sync === 'function') {
+				inst.sync();
+			} else if (typeof inst.getContent === 'function') {
+				item.el.value = stripHtmlComments(inst.getContent());
+			}
+		});
+
+		updateSectionOrderInput();
+
 		document.getElementById('vcp-services-json').value = JSON.stringify(serializeRepeatList('vcp-services-rows'));
 		document.getElementById('vcp-products-json').value = JSON.stringify(serializeRepeatList('vcp-products-rows'));
 		document.getElementById('vcp-gallery-json').value = JSON.stringify(serializeGalleryList('vcp-gallery-rows'));
 		document.getElementById('vcp-links-json').value = JSON.stringify(serializeLinksList('vcp-links-rows'));
+
 		var fd = new FormData(form);
 		fd.append('vc_action', 'save_card');
 		fd.append('vcp_nonce', nonce);
@@ -708,6 +973,7 @@ if (!function_exists('vcp_add_thumbs')) {
 		if (!form.elements.services_carousel.checked) fd.delete('services_carousel'); else fd.set('services_carousel', '1');
 		if (!form.elements.products_carousel.checked) fd.delete('products_carousel'); else fd.set('products_carousel', '1');
 		if (!form.elements.gallery_carousel.checked) fd.delete('gallery_carousel'); else fd.set('gallery_carousel', '1');
+
 		fetch(ajaxUrl, {method: 'POST', body: fd})
 			.then(function(r){ return r.json(); })
 			.then(function(res){
@@ -736,7 +1002,7 @@ if (!function_exists('vcp_add_thumbs')) {
 
 	var images        = [];
 	var folders       = [];
-	var currentFolder = ''; // Empty string represents root upload directory
+	var currentFolder = '';
 	var currentPicker = null;
 
 	document.addEventListener('click', function(e){
@@ -817,7 +1083,6 @@ if (!function_exists('vcp_add_thumbs')) {
 		var filter = (search.value || '').toLowerCase().trim();
 		var out = '';
 
-		// Back navigation button if within a subfolder
 		if (currentFolder && !filter) {
 			var upParts = currentFolder.split('/');
 			upParts.pop();
@@ -827,7 +1092,6 @@ if (!function_exists('vcp_add_thumbs')) {
 				+ '<span class="vcp-grid-folder-name"></span></div>';
 		}
 
-		// Folders
 		folders.forEach(function(f){
 			var folderName = typeof f === 'object' ? f.name : f;
 			var folderPath = typeof f === 'object' ? f.path : (currentFolder ? currentFolder + '/' + folderName : folderName);
@@ -838,7 +1102,6 @@ if (!function_exists('vcp_add_thumbs')) {
 				+ '<span class="vcp-grid-folder-name">' + escapeHtml(folderName) + '</span></div>';
 		});
 
-		// Images
 		var filteredImgs = filter ? images.filter(function(img){ return img.filename.toLowerCase().indexOf(filter) !== -1; }) : images;
 		filteredImgs.forEach(function(img){
 			out += '<div class="vcp-grid-img" data-filename="' + escapeAttr(img.filename) + '" title="' + escapeAttr(img.filename) + '">'

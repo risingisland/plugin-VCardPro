@@ -159,5 +159,17 @@ $i18n = [
 	"lang_HelpTag1"				=> "get_vcard_head('slug') va dentro de &lt;head&gt;&lt;/head&gt; - habilita el manifest, el icono y el botón Instalar como App.",
 	"lang_HelpTag2"				=> "get_vcard('slug') va en el cuerpo de la página - renderiza la tarjeta en sí.",
 	"lang_HelpTag3"				=> "Llama a get_footer() cerca del final del body, como de costumbre - se necesita para la galería y el service worker.",
+	
+	"lang_CustomLinks_Title"             => "Título de la sección (parte pública)",
+	"lang_CustomLinks_Title_Help"        => "Déjalo vacío para usar el título predeterminado \"Más información\".",
+
+	"lang_Section_AdditionalInfo"        => "Información adicional",
+	"lang_AdditionalTitle"               => "Título de la sección",
+	"lang_AdditionalTitle_Placeholder"   => "Ej.: Términos y condiciones, acreditaciones...",
+	"lang_AdditionalContent"             => "Contenido",
+	"lang_AdditionalContent_Placeholder" => "Añade aquí cualquier detalle adicional, política o nota...",
+
+	"lang_SortableSections_Title"        => "Orden de las secciones",
+	"lang_SortableSections_Help"         => "Arrastra las secciones usando el icono ✢ o utiliza los botones ↑ y ↓ para cambiar el orden en que aparecen en la parte pública.",
 
 ];
